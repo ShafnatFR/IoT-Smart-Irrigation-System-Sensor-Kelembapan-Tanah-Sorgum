@@ -5,8 +5,6 @@ import {
   Calendar,
   Zap,
   Hand,
-  Clock,
-  Droplets,
   Share2,
 } from 'lucide-react';
 import { WaterLogEntry } from '../../types';
@@ -157,64 +155,74 @@ export const AllLogsScreen: React.FC<AllLogsScreenProps> = ({
         </span>
       </div>
 
-      {/* Grouped Logs List */}
-      <div className="space-y-4 md:grid md:grid-cols-[repeat(auto-fit,minmax(300px,1fr))] md:gap-4 md:space-y-0">
-        {Object.entries(groupedLogs).map(([dateGroup, items]) => (
-          <div key={dateGroup} className="space-y-2">
-            <div className="flex items-center justify-between px-1">
-              <span className="text-xs font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
-                {dateGroup}
-              </span>
-              <span className="text-[11px] text-[#5a6167] dark:text-[#9aa399]">
-                {items.length} kali siram
-              </span>
-            </div>
-
-            <div className="space-y-2">
-              {items.map((log) => {
-                const isAuto = log.mode === 'Otomatis';
-
-                return (
-                  <div
-                    key={log.id}
-                    className="bg-white dark:bg-[#1e2220] rounded-2xl p-3.5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-2"
-                  >
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h4 className="text-[13.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
+      {/* Grouped Logs — satu tabel */}
+      <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs md:text-[13px] min-w-[640px]">
+            <thead>
+              <tr className="text-[#5a6167] dark:text-[#9aa399] text-[10.5px] md:text-[11.5px] uppercase tracking-wide border-b border-[#f0f2f0] dark:border-[#2c332e]">
+                <th className="font-bold px-4 md:px-5 py-2.5">Tanggal</th>
+                <th className="font-bold px-4 md:px-5 py-2.5">Petak</th>
+                <th className="font-bold px-4 md:px-5 py-2.5">Waktu</th>
+                <th className="font-bold px-4 md:px-5 py-2.5">Pola</th>
+                <th className="font-bold px-4 md:px-5 py-2.5 text-right">Durasi</th>
+                <th className="font-bold px-4 md:px-5 py-2.5 text-right">Mode</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#f0f2f0] dark:divide-[#2c332e]">
+              {Object.entries(groupedLogs).map(([dateGroup, items]) =>
+                items.map((log, li) => {
+                  const isAuto = log.mode === 'Otomatis';
+                  return (
+                    <tr key={log.id} className="hover:bg-[#f8faf8] dark:hover:bg-[#1a1e1c] transition-colors">
+                      <td className="px-4 md:px-5 py-3 whitespace-nowrap">
+                        {li === 0 ? (
+                          <div>
+                            <div className="font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
+                              {dateGroup}
+                            </div>
+                            <div className="text-[11px] text-[#5a6167] dark:text-[#9aa399]">
+                              {items.length} kali siram
+                            </div>
+                          </div>
+                        ) : (
+                          <span className="text-[#8c938b] dark:text-[#6b7470]">↳</span>
+                        )}
+                      </td>
+                      <td className="px-4 md:px-5 py-3">
+                        <div className="font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
                           {log.petakName}
-                        </h4>
-                        <p className="text-[11px] text-[#5a6167] dark:text-[#9aa399]">
+                        </div>
+                        <div className="text-[11px] md:text-xs text-[#5a6167] dark:text-[#9aa399]">
                           {log.variety}
-                        </p>
-                      </div>
-
-                      <div className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                        isAuto
-                          ? 'bg-[#c7ecc5] dark:bg-[#1b4322] text-[#022109] dark:text-[#91d78a]'
-                          : 'bg-[#f2f4f2] dark:bg-[#2a302c] text-[#41493e] dark:text-[#c4e9c2]'
-                      }`}>
-                        {isAuto ? <Zap className="w-3 h-3 fill-current" /> : <Hand className="w-3 h-3" />}
-                        <span>{log.mode}</span>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-4 text-[11px] text-[#5a6167] dark:text-[#9aa399] pt-0.5">
-                      <div className="flex items-center gap-1.5">
-                        <Clock className="w-3.5 h-3.5" />
-                        <span>{log.timeStr}</span>
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <Droplets className="w-3.5 h-3.5 text-blue-500" />
-                        <span>{log.pattern} ({log.durationMinutes} menit)</span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        ))}
+                        </div>
+                      </td>
+                      <td className="px-4 md:px-5 py-3 text-[#41493e] dark:text-[#c4e9c2] whitespace-nowrap">
+                        {log.timeStr}
+                      </td>
+                      <td className="px-4 md:px-5 py-3 text-[#41493e] dark:text-[#c4e9c2]">
+                        {log.pattern}
+                      </td>
+                      <td className="px-4 md:px-5 py-3 text-right font-bold text-[#1a1c1e] dark:text-[#eff1ef] whitespace-nowrap">
+                        {log.durationMinutes} mnt
+                      </td>
+                      <td className="px-4 md:px-5 py-3 text-right">
+                        <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] md:text-[11px] font-bold ${
+                          isAuto
+                            ? 'bg-[#c7ecc5] dark:bg-[#1b4322] text-[#022109] dark:text-[#91d78a]'
+                            : 'bg-[#f2f4f2] dark:bg-[#2a302c] text-[#41493e] dark:text-[#c4e9c2]'
+                        }`}>
+                          {isAuto ? <Zap className="w-3 h-3 fill-current" /> : <Hand className="w-3 h-3" />}
+                          <span>{log.mode}</span>
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
 
       {/* Unduh Catatan Button */}
