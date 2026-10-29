@@ -158,7 +158,7 @@ export const AllLogsScreen: React.FC<AllLogsScreenProps> = ({
       </div>
 
       {/* Grouped Logs List */}
-      <div className="space-y-4 md:grid md:grid-cols-2 md:gap-4 md:space-y-0 xl:grid-cols-3">
+      <div className="space-y-4 md:grid md:grid-cols-[repeat(auto-fit,minmax(300px,1fr))] md:gap-4 md:space-y-0">
         {Object.entries(groupedLogs).map(([dateGroup, items]) => (
           <div key={dateGroup} className="space-y-2">
             <div className="flex items-center justify-between px-1">

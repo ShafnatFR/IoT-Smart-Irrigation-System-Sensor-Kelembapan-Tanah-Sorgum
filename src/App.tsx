@@ -281,10 +281,10 @@ export default function App() {
 
   return (
     <div
-      className={`min-h-screen bg-[#edf1ed] dark:bg-[#0c0e0d] flex flex-col items-center justify-start py-0 sm:py-6 selection:bg-[#c4e9c2] selection:text-[#1b5e20] ${darkMode ? 'dark' : ''}`}
+      className={`min-h-screen bg-[#edf1ed] dark:bg-[#0c0e0d] flex flex-col items-center justify-start py-0 sm:py-6 md:px-6 selection:bg-[#c4e9c2] selection:text-[#1b5e20] ${darkMode ? 'dark' : ''}`}
     >
       {/* Quick Desktop Screen Switcher (visible on desktop viewports to easily preview all 5 screens in Light Mode) */}
-      <header className="hidden sm:flex items-center justify-between w-full max-w-md mb-2 px-1 text-xs text-[#5a6167] dark:text-[#9aa399]">
+      <header className="hidden sm:flex items-center justify-between w-full mb-2 px-1 text-xs text-[#5a6167] dark:text-[#9aa399]">
         <button
           onClick={handleToggleTheme}
           title="Klik untuk beralih mode terang/gelap"
@@ -350,7 +350,7 @@ export default function App() {
       {/* Main Frame: phone look on mobile, wide panel on tablet/desktop */}
       <div
         style={{ zoom: fontSizePercent / 100 }}
-        className="w-full max-w-md md:max-w-3xl lg:max-w-5xl xl:max-w-6xl bg-[#f5f7f5] dark:bg-[#121413] min-h-screen md:min-h-[calc(100vh-3rem)] sm:rounded-3xl flex flex-col md:flex-row shadow-xl sm:shadow-2xl relative border-x md:border md:rounded-3xl border-[#e0e0e0] dark:border-[#202522] overflow-hidden transition-[zoom] duration-150"
+        className="w-full max-w-md md:max-w-none bg-[#f5f7f5] dark:bg-[#121413] min-h-screen md:min-h-[calc(100vh-3rem)] sm:rounded-3xl flex flex-col md:flex-row shadow-xl sm:shadow-2xl relative border-x md:border md:rounded-3xl border-[#e0e0e0] dark:border-[#202522] overflow-hidden transition-[zoom] duration-150"
       >
         {/* Sidebar nav for tablet & desktop */}
         <DesktopSidebar

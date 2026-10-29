@@ -92,7 +92,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       )}
 
       {/* Section 1: Alat-Alat di Kebun */}
-      <div className="space-y-2.5 lg:grid lg:grid-cols-2 lg:gap-4 lg:space-y-0 lg:items-start">
+      <div className="space-y-2.5 lg:grid lg:grid-cols-[repeat(auto-fit,minmax(320px,1fr))] lg:gap-4 lg:space-y-0 lg:items-start">
         <div className="lg:col-span-2 flex items-center justify-between px-1">
           <div className="flex items-center gap-2">
             <Radio className="w-4 h-4 text-[#1b5e20] dark:text-[#81c784]" />

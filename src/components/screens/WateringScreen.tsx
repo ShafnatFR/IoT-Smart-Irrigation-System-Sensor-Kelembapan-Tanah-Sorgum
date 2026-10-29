@@ -214,7 +214,7 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
           </span>
         </div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2.5 md:gap-4">
           {patterns.map((pat) => {
             const isSelected = selectedPattern === pat.id;
             const Icon = pat.icon;

@@ -128,12 +128,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <span className="text-[11.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
               Prediksi Cuaca Per Jam
             </span>
-            <span className="text-[10.5px] text-[#5a6167] dark:text-[#9aa399]">
+            <span className="text-[10.5px] text-[#5a6167] dark:text-[#9aa399] md:hidden">
               Geser untuk melihat ➔
             </span>
           </div>
 
-          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none -mx-1 px-1">
+          <div className="flex md:grid md:grid-cols-[repeat(auto-fit,minmax(60px,1fr))] gap-2 overflow-x-auto md:overflow-visible pb-1 scrollbar-none -mx-1 px-1">
             {HOURLY_DATA.map((item, idx) => {
               const isSelected = selectedHour === idx;
               return (
@@ -178,7 +178,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       </div>
 
       {/* Zone Cards */}
-      <div className="space-y-3.5 md:space-y-0 md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-4 md:items-start">
+      <div className="space-y-3.5 md:space-y-0 md:grid md:grid-cols-[repeat(auto-fit,minmax(270px,1fr))] md:gap-4 md:items-start">
         {petaks.map((petak) => {
           const isDry = petak.moisture < 30;
 
