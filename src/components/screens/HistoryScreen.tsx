@@ -19,9 +19,14 @@ const PETAK_COLORS = ['#1b5e20', '#005395', '#c2410c', '#6d28d9', '#0e7490', '#b
 const petakColor = (index: number) => PETAK_COLORS[index % PETAK_COLORS.length];
 
 // Deret 7 hari tiruan per petak, dijangkar dari kelembapan live petak.
-function seriesForPetak(base: number, offset: number): number[] {
-  const shape = [8, 10, 6, 13, 2, 7, 0];
-  return shape.map((d) => Math.max(15, Math.min(55, base + d - offset)));
+function seriesForPetak(base: number, offset: number, n = 30): number[] {
+  const vals: number[] = [];
+  for (let i = 0; i < n; i++) {
+    const wave = Math.sin(i / 3.1) * 5 + Math.cos(i / 5.7) * 3;
+    const dip = i === n - 4 ? -9 : i === n - 1 ? -14 : 0;
+    vals.push(Math.max(15, Math.min(55, base + wave + dip - offset)));
+  }
+  return vals;
 }
 
 type ModeFilter = 'live' | '7 Hari Terakhir' | '30 Hari' | 'Bulan Ini';
@@ -69,15 +74,18 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     [viewAllPetaks, selectedPetakId, petaks]
   );
 
-  // day labels dari data 7 hari
-  const dayLabels = sevenDayPoints.map((p) => p.dayLabel);
+  // label 30 hari: H-29 ... Hari ini
+  const N = 30;
+  const dayLabels = Array.from({ length: N }, (_, i) =>
+    i === N - 1 ? 'Hari ini' : i === N - 4 ? 'H-3' : `H-${N - 1 - i}`
+  );
 
   const allSeries = useMemo(() => {
     return shownPetaks.map((petak, pi) => {
       // goyangan kecil tiap tick agar garis "hidup" di mode Live
       const wobble =
         timeRange === 'live' ? Math.sin(liveTick / 2 + pi) * 1.5 + Math.cos(liveTick + pi * 2) * 1 : 0;
-      const vals = seriesForPetak(petak.moisture + (timeRange === 'live' ? wobble : 0), pi * 3);
+      const vals = seriesForPetak(petak.moisture + (timeRange === 'live' ? wobble : 0), pi * 3, N);
       if (timeRange === '30 Hari') return vals.map((v) => v - 1.5);
       if (timeRange === 'Bulan Ini') return vals.map((v) => v + 1);
       return vals;
@@ -91,8 +99,8 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   const startY = 15;
   const svgW = 380;
   const svgH = 185;
-  const PLOT_L = 42; // ruang label sumbu Y
-  const PLOT_R = 368; // margin kanan = 12, simetris
+  const PLOT_L = 34; // label % + margin 10
+  const PLOT_R = 370; // margin kanan 10, simetris
   const coord = (value: number, index: number, total: number) => {
     const x = PLOT_L + (index / Math.max(1, total - 1)) * (PLOT_R - PLOT_L);
     const clamped = Math.max(minMoisture, Math.min(maxMoisture, value));
@@ -122,8 +130,10 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
 
   return (
     <div className="space-y-4 md:space-y-6 pb-20 md:pb-6 pt-1 md:pt-2">
-      {/* Baris atas: 3 kartu (kontrol + 2 metrik) */}
+      {/* Baris atas: 3 kartu (2 metrik + kontrol) */}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4 items-stretch">
+      
+
       {/* Metric Cards — kolom 2 & 3, sejajar kartu kontrol */}
         {/* Card 1: Penyiraman */}
         <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-3.5 md:p-5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs relative text-center flex flex-col justify-center">
@@ -160,7 +170,6 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
             </div>
           </div>
         </div>
-      </div>
 
       {/* Kartu 1: kontrol grafik (petak + rentang + unduh) */}
       <div className="lift col-span-2 md:col-span-1 bg-white dark:bg-[#1e2220] rounded-2xl p-3 md:p-4 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-2.5 flex flex-col justify-center">
@@ -300,6 +309,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
           <span>Unduh Data Grafik</span>
         </button>
       </div>
+      </div>
 
 
       {/* Moisture Line Chart Card — diperlebar */}
@@ -377,9 +387,9 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
               return (
                 <g key={val}>
                   <line
-                    x1={PLOT_L - 8}
+                    x1={PLOT_L - 4}
                     y1={y}
-                    x2={PLOT_R + 8}
+                    x2={PLOT_R + 4}
                     y2={y}
                     stroke={isThreshold ? '#b71c1c' : '#e0e0e0'}
                     strokeDasharray={isThreshold ? '4,4' : 'none'}
@@ -387,7 +397,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                     className={isThreshold ? 'opacity-80' : 'opacity-40'}
                   />
                   <text
-                    x="24"
+                    x="26"
                     y={y + 3}
                     textAnchor="end"
                     fontSize="9"
@@ -433,7 +443,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                         stroke="#ffffff"
                         strokeWidth="1.5"
                       />
-                      {pi === 0 && (
+                      {pi === 0 && (idx % 5 === 0 || idx === vals.length - 1) && (
                         <text
                           x={x}
                           y={startY + chartHeight + 15}
