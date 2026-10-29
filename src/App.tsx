@@ -25,6 +25,7 @@ import {
   WateringPattern,
 } from './types';
 import { formatWhatsAppMessage } from './utils/telemetry';
+import { parseHash, hashFor } from './utils/slug';
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState<TabType>('beranda');
@@ -71,7 +72,7 @@ export default function App() {
   const [whatsAppModalOpen, setWhatsAppModalOpen] = useState(false);
   const mainRef = useState<HTMLDivElement | null>(null);
 
-  // Read URL params if any
+  // Read URL params / hash slug if any
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const tabParam = params.get('tab');
@@ -87,6 +88,31 @@ export default function App() {
     } else if (params.get('theme') === 'light') {
       setDarkMode(false);
     }
+    // Slug hash (#/beranda dsb.) mengalahkan query lama bila ada
+    if (window.location.hash && window.location.hash.length > 1) {
+      const parsed = parseHash();
+      setCurrentTab(parsed.tab);
+      setShowAllLogs(parsed.showAllLogs);
+    }
+  }, []);
+
+  // Sinkron hash slug setiap ganti halaman (back/forward browser ikut jalan)
+  useEffect(() => {
+    const target = hashFor(currentTab, showAllLogs);
+    if (window.location.hash !== target) {
+      window.history.replaceState(null, '', target);
+    }
+  }, [currentTab, showAllLogs]);
+
+  // Ikuti tombol back/forward browser
+  useEffect(() => {
+    const onHashChange = () => {
+      const parsed = parseHash();
+      setCurrentTab(parsed.tab);
+      setShowAllLogs(parsed.showAllLogs);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
   // Functional Font Size Scaling (live update via left-right slider)
