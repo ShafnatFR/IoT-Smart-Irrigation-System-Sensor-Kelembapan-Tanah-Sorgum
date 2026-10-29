@@ -93,16 +93,26 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {/* Section 1: Alat-Alat di Kebun */}
       <div className="space-y-2.5 md:grid md:grid-cols-2 md:gap-4 md:space-y-0 md:items-start">
-        <div className="md:col-span-2 flex items-center justify-between px-1">
+        <div className="md:col-span-2 flex items-center justify-between gap-2 px-1">
           <div className="flex items-center gap-2">
             <Radio className="w-4 h-4 text-[#1b5e20] dark:text-[#81c784]" />
             <h2 className="text-[14.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
               Alat-Alat di Kebun
             </h2>
           </div>
-          <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#c7ecc5] dark:bg-[#1b4322] text-[#022109] dark:text-[#91d78a] text-[11px] font-semibold">
-            <span className="w-2 h-2 rounded-full bg-[#1b5e20] dark:bg-[#81c784]" />
-            <span>Semua Normal</span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => onOpenDeviceModal(undefined, false, true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-dashed border-[#1b5e20] dark:border-[#81c784] text-[#1b5e20] dark:text-[#81c784] hover:bg-[#e8f5e9]/70 dark:hover:bg-[#1b3d22]/30 font-bold text-[11px] transition-all cursor-pointer"
+            >
+              <PlusCircle className="w-3.5 h-3.5" />
+              <span>+ Tambah Alat</span>
+            </button>
+            <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#c7ecc5] dark:bg-[#1b4322] text-[#022109] dark:text-[#91d78a] text-[11px] font-semibold">
+              <span className="w-2 h-2 rounded-full bg-[#1b5e20] dark:bg-[#81c784]" />
+              <span>Semua Normal</span>
+            </div>
           </div>
         </div>
 
@@ -188,15 +198,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </div>
           </button>
 
-          {/* Button Tambah Alat Baru */}
-          <button
-            type="button"
-            onClick={() => onOpenDeviceModal(undefined, false, true)}
-            className="w-full md:col-span-2 py-2.5 px-3 rounded-2xl border-2 border-dashed border-[#1b5e20] dark:border-[#81c784] text-[#1b5e20] dark:text-[#81c784] hover:bg-[#e8f5e9]/70 dark:hover:bg-[#1b3d22]/30 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs"
-          >
-            <PlusCircle className="w-4 h-4" />
-            <span>+ Tambahkan Alat Baru ke Kebun</span>
-          </button>
         </div>
       </div>
 
