@@ -324,7 +324,7 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
                     onClick={() => setSelectedPattern(pat.id)}
                     className={`lift relative p-3.5 rounded-2xl text-left border transition-all shadow-xs cursor-pointer ${
                       isSelected
-                        ? 'border-2 border-[#1b5e20] dark:border-[#81c784] bg-white dark:bg-[#1e2220]'
+                        ? 'border-[#1b5e20] dark:border-[#81c784] ring-2 ring-[#1b5e20]/40 dark:ring-[#81c784]/40 bg-white dark:bg-[#1e2220]'
                         : 'border-[#e0e0e0] dark:border-[#2c332e] bg-white dark:bg-[#1e2220] hover:border-[#b0bec5]'
                     }`}
                   >
@@ -360,7 +360,7 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
                           <Info className="w-3.5 h-3.5" />
                         </button>
                         {isSelected && (
-                          <div className="w-5 h-5 rounded-full bg-[#1b5e20] dark:bg-[#81c784] text-white dark:text-[#191c1b] flex items-center justify-center">
+                          <div className="absolute top-2.5 right-2.5 w-5 h-5 rounded-full bg-[#1b5e20] dark:bg-[#81c784] text-white dark:text-[#191c1b] flex items-center justify-center">
                             <Check className="w-3.5 h-3.5 stroke-[3]" />
                           </div>
                         )}
