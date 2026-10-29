@@ -76,8 +76,8 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
 
   return (
     <div className="space-y-4 md:space-y-6 pb-20 md:pb-6 pt-1 md:pt-2">
-      {/* Filter 2 kolom: pilih petak (kiri) + rentang waktu (kanan) + tombol unduh */}
-      <div className="md:grid md:grid-cols-[1fr_1fr_auto] md:gap-4 md:items-stretch space-y-3 md:space-y-0">
+      {/* Filter: pilih petak + unduh sebaris, rentang waktu full-width di bawahnya */}
+      <div className="space-y-3">
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <button
@@ -132,10 +132,19 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
             </div>
           )}
         </div>
+
+        <button
+          onClick={onExportLogs}
+          aria-label="Unduh Catatan Riwayat"
+          title="Unduh Catatan"
+          className="w-12 h-12 rounded-2xl bg-white dark:bg-[#1e2220] border border-[#e0e0e0] dark:border-[#2c332e] flex items-center justify-center text-[#1a1c1e] dark:text-[#eff1ef] hover:bg-[#f5f7f5] shadow-xs transition-colors shrink-0"
+        >
+          <Download className="w-5 h-5 text-[#1a1c1e] dark:text-[#eff1ef]" />
+        </button>
       </div>
 
-      {/* Segmented Filter Buttons */}
-      <div className="flex bg-[#e8eae8] dark:bg-[#252a27] p-1 rounded-xl gap-1 md:self-center">
+      {/* Segmented Filter Buttons — full width di bawah pilih petak */}
+      <div className="flex bg-[#e8eae8] dark:bg-[#252a27] p-1 rounded-xl gap-1">
         {(['7 Hari Terakhir', '30 Hari', 'Bulan Ini'] as const).map((tab) => {
           const isActive = timeRange === tab;
           return (
@@ -153,16 +162,6 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
           );
         })}
       </div>
-
-        <button
-          onClick={onExportLogs}
-          aria-label="Unduh Catatan Riwayat"
-          title="Unduh Catatan"
-          className="w-full md:w-12 md:h-auto md:min-h-[64px] h-12 rounded-2xl bg-white dark:bg-[#1e2220] border border-[#e0e0e0] dark:border-[#2c332e] flex items-center justify-center gap-2 text-[#1a1c1e] dark:text-[#eff1ef] hover:bg-[#f5f7f5] shadow-xs transition-colors shrink-0 text-xs font-bold md:text-[0px]"
-        >
-          <Download className="w-5 h-5 text-[#1a1c1e] dark:text-[#eff1ef]" />
-          <span className="md:hidden">Unduh Catatan</span>
-        </button>
       </div>
 
       {/* Metric Cards — paling atas, rata tengah */}
