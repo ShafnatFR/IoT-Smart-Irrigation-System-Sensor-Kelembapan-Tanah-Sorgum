@@ -81,18 +81,17 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     });
   }, [shownPetaks, timeRange, liveTick]);
 
-  // Chart coordinates mapping
+  // Chart coordinates mapping — plot simetris kiri-kanan
   const minMoisture = 20;
   const maxMoisture = 55;
-  const chartWidth = 340;
   const chartHeight = 130;
-  const startX = 35;
   const startY = 15;
   const svgW = 380;
   const svgH = 185;
-
+  const PLOT_L = 42; // ruang label sumbu Y
+  const PLOT_R = 368; // margin kanan = 12, simetris
   const coord = (value: number, index: number, total: number) => {
-    const x = startX + (index / Math.max(1, total - 1)) * (chartWidth - startX);
+    const x = PLOT_L + (index / Math.max(1, total - 1)) * (PLOT_R - PLOT_L);
     const clamped = Math.max(minMoisture, Math.min(maxMoisture, value));
     const y = startY + chartHeight - ((clamped - minMoisture) / (maxMoisture - minMoisture)) * chartHeight;
     return { x, y };
@@ -326,6 +325,12 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                 <stop offset="0%" stopColor="#1b5e20" stopOpacity="0.25" />
                 <stop offset="100%" stopColor="#1b5e20" stopOpacity="0.0" />
               </linearGradient>
+              {shownPetaks.map((petak, pi) => (
+                <linearGradient key={`fill-${petak.id}`} id={`areaFill-${pi}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor={petakColor(pi)} stopOpacity="0.22" />
+                  <stop offset="100%" stopColor={petakColor(pi)} stopOpacity="0.0" />
+                </linearGradient>
+              ))}
             </defs>
 
             {/* Y axis horizontal grid lines */}
@@ -335,9 +340,9 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
               return (
                 <g key={val}>
                   <line
-                    x1="28"
+                    x1={PLOT_L - 8}
                     y1={y}
-                    x2={startX + (chartWidth - startX)}
+                    x2={PLOT_R + 8}
                     y2={y}
                     stroke={isThreshold ? '#b71c1c' : '#e0e0e0'}
                     strokeDasharray={isThreshold ? '4,4' : 'none'}
@@ -360,7 +365,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
 
             {allSeries.map((vals, pi) => (
               <g key={shownPetaks[pi].id}>
-                {pi === 0 && <path d={areaPathFor(vals)} fill="url(#moistureGradient)" />}
+                <path d={areaPathFor(vals)} fill={`url(#areaFill-${pi})`} />
                 <path
                   d={linePathFor(vals)}
                   fill="none"
