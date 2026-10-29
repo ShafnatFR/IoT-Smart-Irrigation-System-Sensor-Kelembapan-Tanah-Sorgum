@@ -5,6 +5,8 @@ import {
   RefreshCw,
   AlertTriangle,
   ArrowRight,
+  Check,
+  Clock,
   Droplets,
   Hand,
   Radio,
@@ -46,6 +48,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   const [timeRange, setTimeRange] = useState<ModeFilter>('7 Hari Terakhir');
   const [activePointIndex, setActivePointIndex] = useState<number | null>(6);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [isRangeOpen, setIsRangeOpen] = useState(false);
   // liveTick memicu simulasi realtime tiap 5 detik saat mode Live aktif
   const [liveTick, setLiveTick] = useState(0);
   // Mode "semua petak": dropdown diganti opsi Semua Petak
@@ -120,26 +123,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   return (
     <div className="space-y-4 md:space-y-6 pb-20 md:pb-6 pt-1 md:pt-2">
       {/* Metric Cards — sejajar dengan pemilih petak */}
-      <div className="grid grid-cols-2 md:grid-cols-[1.2fr_1fr_1fr] gap-3 md:gap-4 items-stretch">
-      {/* Segmented Filter Buttons — full width di HP, kolom 1 di desktop */}
-      <div className="col-span-2 md:col-span-1 flex bg-[#e8eae8] dark:bg-[#252a27] p-1 rounded-xl gap-1 md:self-stretch md:flex-col md:justify-center">
-        {(['live', '7 Hari Terakhir', '30 Hari', 'Bulan Ini'] as const).map((tab) => {
-          const isActive = timeRange === tab;
-          return (
-            <button
-              key={tab}
-              onClick={() => setTimeRange(tab)}
-              className={`flex-1 py-1.5 md:py-2 px-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
-                isActive
-                  ? 'bg-[#1b5e20] text-white shadow-xs'
-                  : 'text-[#41493e] dark:text-[#9aa399] hover:text-[#1a1c1e]'
-              }`}
-            >
-              {tab === 'live' ? '● Live' : tab}
-            </button>
-          );
-        })}
-      </div>
+      <div className="grid grid-cols-2 md:grid-cols-[1.1fr_1.1fr_1fr_1fr] gap-3 md:gap-4 items-stretch">
       <div className="flex items-center gap-2 col-span-2 md:col-span-1">
         <div className="relative flex-1">
           <button
@@ -222,6 +206,58 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         >
           <Download className="w-5 h-5 text-[#1a1c1e] dark:text-[#eff1ef]" />
         </button>
+      </div>
+
+      {/* Dropdown rentang waktu — kolom 2 di desktop, full-width di HP */}
+      <div className="relative col-span-2 md:col-span-1">
+        <button
+          onClick={() => setIsRangeOpen(!isRangeOpen)}
+          aria-expanded={isRangeOpen}
+          aria-label="Pilih rentang waktu grafik"
+          className="w-full h-full min-h-[68px] bg-white dark:bg-[#1e2220] rounded-2xl p-3 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs flex items-center gap-2.5 text-left"
+        >
+          <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${
+            isLive
+              ? 'bg-[#ffdad6] dark:bg-[#5c1d1d] text-[#b71c1c] dark:text-[#ffb4ab]'
+              : 'bg-[#e8f5e9] dark:bg-[#1b3d22] text-[#1b5e20] dark:text-[#81c784]'
+          }`}>
+            {isLive ? '●' : <Clock className="w-4 h-4" />}
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="text-[14px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] flex items-center gap-2">
+              {isLive ? '● Live' : timeRange}
+              {isLive && (
+                <span className="w-1.5 h-1.5 rounded-full bg-[#b71c1c] animate-pulse shrink-0" />
+              )}
+            </div>
+            <div className="text-[11px] text-[#5a6167] dark:text-[#9aa399]">
+              {isLive ? 'Diperbarui tiap 5 detik' : 'Rentang waktu grafik'}
+            </div>
+          </div>
+          <ChevronDown className={`w-4 h-4 text-[#5a6167] shrink-0 transition-transform ${isRangeOpen ? 'rotate-180' : ''}`} />
+        </button>
+
+        {isRangeOpen && (
+          <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-[#1e2220] rounded-2xl border border-[#e0e0e0] dark:border-[#2c332e] shadow-xl z-20 overflow-hidden divide-y divide-[#f2f4f2] dark:divide-[#2c332e]">
+            {(['live', '7 Hari Terakhir', '30 Hari', 'Bulan Ini'] as const).map((tab) => (
+              <button
+                key={tab}
+                onClick={() => {
+                  setTimeRange(tab);
+                  setIsRangeOpen(false);
+                }}
+                className={`w-full p-3 text-left flex items-center justify-between hover:bg-[#f5f7f5] dark:hover:bg-[#252a27] transition-colors ${
+                  timeRange === tab ? 'bg-[#f0fdf4] dark:bg-[#1b3d22]/50' : ''
+                }`}
+              >
+                <span className="font-bold text-xs text-[#1a1c1e] dark:text-[#eff1ef]">
+                  {tab === 'live' ? '● Live' : tab}
+                </span>
+                {timeRange === tab && <Check className="w-4 h-4 text-[#1b5e20]" />}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Metric Cards — kolom 2 & 3, sejajar pemilih petak */}
