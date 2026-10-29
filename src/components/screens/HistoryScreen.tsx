@@ -512,7 +512,10 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                       </td>
                       <td className="px-4 md:px-5 py-3">
                         <div className="font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
-                          {log.petakName.replace('Petak ', '')}
+                          {log.petakName}
+                        </div>
+                        <div className="text-[11px] md:text-xs text-[#5a6167] dark:text-[#9aa399]">
+                          {log.variety}
                         </div>
                       </td>
                       <td className="px-4 md:px-5 py-3 text-[#41493e] dark:text-[#c4e9c2]">
