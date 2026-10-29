@@ -10,13 +10,15 @@ import {
   Gauge,
   ChevronRight,
 } from 'lucide-react';
-import { PetakData } from '../../types';
+import { PetakData, WaterLogEntry } from '../../types';
 
 interface HomeScreenProps {
   petaks: PetakData[];
+  recentLogs: WaterLogEntry[];
   onQuickWater: (petak: PetakData) => void;
   onSelectPetakToWater: (petakId: string) => void;
   onOpenDeviceModal: (petak?: PetakData, isPump?: boolean) => void;
+  onViewAllLogs: () => void;
 }
 
 interface HourlyForecast {
@@ -41,8 +43,10 @@ const HOURLY_DATA: HourlyForecast[] = [
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   petaks,
+  recentLogs,
   onQuickWater,
   onSelectPetakToWater,
+  onViewAllLogs,
 }) => {
   const [selectedHour, setSelectedHour] = useState<number>(0);
 
@@ -183,7 +187,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       </div>
 
       {/* Zone Cards */}
-      <div className="space-y-3.5 md:space-y-0 md:grid md:grid-cols-[repeat(auto-fit,minmax(270px,1fr))] md:gap-4 md:items-start">
+      <div className="space-y-3.5 md:space-y-0 md:grid md:grid-cols-[repeat(auto-fit,minmax(270px,1fr))] md:gap-4 md:items-stretch items-stretch">
         {petaks.map((petak) => {
           const isDry = petak.moisture < 30;
 
@@ -192,7 +196,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             return (
               <div
                 key={petak.id}
-                className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-4 md:p-5 border-2 border-[#b71c1c] dark:border-[#ef4444] shadow-xs space-y-3 transition-all"
+                className="lift h-full flex flex-col bg-white dark:bg-[#1e2220] rounded-2xl p-4 md:p-5 border-2 border-[#b71c1c] dark:border-[#ef4444] shadow-xs space-y-3 transition-all"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -232,7 +236,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 {/* Primary Danger Action Button */}
                 <button
                   onClick={() => onQuickWater(petak)}
-                  className="w-full h-12 rounded-xl bg-[#b71c1c] hover:bg-[#8e1515] active:scale-[0.99] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+                  className="mt-auto w-full h-12 rounded-xl bg-[#b71c1c] hover:bg-[#8e1515] active:scale-[0.99] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
                 >
                   <Droplets className="w-4 h-4 fill-white text-white" />
                   <span>Siram Petak Ini Sekarang</span>
@@ -248,7 +252,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <div
               key={petak.id}
               onClick={() => onSelectPetakToWater(petak.id)}
-              className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-4 md:p-5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-2.5 transition-all hover:border-[#a5d6a7] cursor-pointer"
+              className="lift h-full flex flex-col bg-white dark:bg-[#1e2220] rounded-2xl p-4 md:p-5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-2.5 transition-all hover:border-[#a5d6a7] cursor-pointer"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>
@@ -289,6 +293,81 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </div>
           );
         })}
+      </div>
+
+      {/* Tabel Riwayat Siram Terbaru */}
+      <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs overflow-hidden">
+        <div className="flex items-center justify-between px-4 md:px-6 py-3.5 border-b border-[#f0f2f0] dark:border-[#2c332e]">
+          <div>
+            <h3 className="text-[14.5px] md:text-base font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
+              Riwayat Siram Terbaru
+            </h3>
+            <p className="hidden md:block text-[12px] text-[#5a6167] dark:text-[#9aa399] mt-0.5">
+              {recentLogs.length} penyiraman terakhir tercatat
+            </p>
+          </div>
+          <button
+            onClick={onViewAllLogs}
+            className="inline-flex items-center gap-1 text-xs md:text-[13px] font-bold text-[#1b5e20] dark:text-[#81c784] hover:underline cursor-pointer"
+          >
+            Lihat Semua
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs md:text-[13px] min-w-[560px]">
+            <thead>
+              <tr className="text-[#5a6167] dark:text-[#9aa399] text-[10.5px] md:text-[11.5px] uppercase tracking-wide">
+                <th className="font-bold px-4 md:px-6 py-2.5">Petak</th>
+                <th className="font-bold px-4 md:px-6 py-2.5">Waktu</th>
+                <th className="font-bold px-4 md:px-6 py-2.5">Pola</th>
+                <th className="font-bold px-4 md:px-6 py-2.5 text-right">Durasi</th>
+                <th className="font-bold px-4 md:px-6 py-2.5 text-right">Mode</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#f0f2f0] dark:divide-[#2c332e]">
+              {recentLogs.slice(0, 5).map((log) => {
+                const isAuto = log.mode === 'Otomatis';
+                return (
+                  <tr
+                    key={log.id}
+                    className="hover:bg-[#f8faf8] dark:hover:bg-[#1a1e1c] transition-colors"
+                  >
+                    <td className="px-4 md:px-6 py-3">
+                      <div className="font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
+                        {log.petakName}
+                      </div>
+                      <div className="text-[11px] md:text-xs text-[#5a6167] dark:text-[#9aa399]">
+                        {log.variety}
+                      </div>
+                    </td>
+                    <td className="px-4 md:px-6 py-3 text-[#41493e] dark:text-[#c4e9c2] whitespace-nowrap">
+                      {log.shortDate}
+                    </td>
+                    <td className="px-4 md:px-6 py-3 text-[#41493e] dark:text-[#c4e9c2]">
+                      {log.pattern}
+                    </td>
+                    <td className="px-4 md:px-6 py-3 text-right font-bold text-[#1a1c1e] dark:text-[#eff1ef] whitespace-nowrap">
+                      {log.durationMinutes} mnt
+                    </td>
+                    <td className="px-4 md:px-6 py-3 text-right">
+                      <span
+                        className={`inline-block px-2.5 py-1 rounded-full text-[10.5px] md:text-[11px] font-bold ${
+                          isAuto
+                            ? 'bg-[#e8f5e9] dark:bg-[#1b3d22] text-[#1b5e20] dark:text-[#81c784]'
+                            : 'bg-[#f2f4f2] dark:bg-[#252a27] text-[#5a6167] dark:text-[#9aa399]'
+                        }`}
+                      >
+                        {log.mode}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

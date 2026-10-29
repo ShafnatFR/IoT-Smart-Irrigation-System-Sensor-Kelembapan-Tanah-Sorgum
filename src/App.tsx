@@ -426,12 +426,17 @@ export default function App() {
               {currentTab === 'beranda' && (
                 <HomeScreen
                   petaks={petaks}
+                  recentLogs={logs.slice(0, 5)}
                   onQuickWater={handleQuickWater}
                   onSelectPetakToWater={(id) => {
                     setSelectedPetakId(id);
                     setCurrentTab('siram');
                   }}
                   onOpenDeviceModal={handleOpenDeviceModal}
+                  onViewAllLogs={() => {
+                    setCurrentTab('riwayat');
+                    setShowAllLogs(true);
+                  }}
                 />
               )}
 
