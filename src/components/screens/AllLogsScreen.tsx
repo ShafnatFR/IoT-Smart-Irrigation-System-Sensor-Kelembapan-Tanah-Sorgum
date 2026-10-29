@@ -171,12 +171,11 @@ export const AllLogsScreen: React.FC<AllLogsScreenProps> = ({
       {/* Grouped Logs — satu tabel */}
       <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs md:text-[13px] min-w-[640px]">
+          <table className="w-full text-left text-xs md:text-[13px] min-w-[560px]">
             <thead>
               <tr className="text-[#5a6167] dark:text-[#9aa399] text-[10.5px] md:text-[11.5px] uppercase tracking-wide border-b border-[#f0f2f0] dark:border-[#2c332e]">
                 <th className="font-bold px-4 md:px-5 py-2.5">Tanggal</th>
                 <th className="font-bold px-4 md:px-5 py-2.5">Petak</th>
-                <th className="font-bold px-4 md:px-5 py-2.5">Waktu</th>
                 <th className="font-bold px-4 md:px-5 py-2.5">Pola</th>
                 <th className="font-bold px-4 md:px-5 py-2.5 text-right">Durasi</th>
                 <th className="font-bold px-4 md:px-5 py-2.5 text-right">Mode</th>
@@ -189,26 +188,17 @@ export const AllLogsScreen: React.FC<AllLogsScreenProps> = ({
                   return (
                     <tr key={log.id} className="hover:bg-[#f8faf8] dark:hover:bg-[#1a1e1c] transition-colors">
                       <td className="px-4 md:px-5 py-3 whitespace-nowrap">
-                        {li === 0 ? (
-                          <div>
-                            <div className="font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
-                              {shortDateGroup(dateGroup)}
-                            </div>
-                            <div className="text-[11px] text-[#5a6167] dark:text-[#9aa399]">
-                              {items.length}× siram
-                            </div>
-                          </div>
-                        ) : (
-                          <span className="text-[#8c938b] dark:text-[#6b7470]">↳</span>
-                        )}
+                        <div className="font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
+                          {shortDateGroup(dateGroup)}
+                        </div>
+                        <div className="text-[11px] md:text-xs text-[#5a6167] dark:text-[#9aa399]">
+                          {shortTime(log.timeStr)}
+                        </div>
                       </td>
                       <td className="px-4 md:px-5 py-3">
                         <div className="font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
                           {log.petakName.replace('Petak ', '')}
                         </div>
-                      </td>
-                      <td className="px-4 md:px-5 py-3 text-[#41493e] dark:text-[#c4e9c2] whitespace-nowrap">
-                        {shortTime(log.timeStr)}
                       </td>
                       <td className="px-4 md:px-5 py-3 text-[#41493e] dark:text-[#c4e9c2]">
                         {shortPattern(log.pattern)}
