@@ -124,6 +124,44 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     <div className="space-y-4 md:space-y-6 pb-20 md:pb-6 pt-1 md:pt-2">
       {/* Baris atas: 3 kartu (kontrol + 2 metrik) */}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4 items-stretch">
+      {/* Metric Cards — kolom 2 & 3, sejajar kartu kontrol */}
+        {/* Card 1: Penyiraman */}
+        <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-3.5 md:p-5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs relative text-center">
+          <div className="flex justify-center items-center gap-2">
+            <span className="text-sm md:text-base font-semibold text-[#5a6167] dark:text-[#9aa399]">
+              Penyiraman
+            </span>
+            <RefreshCw className="w-4 h-4 text-[#1b5e20] dark:text-[#81c784]" />
+          </div>
+          <div className="mt-2">
+            <div className="text-3xl md:text-4xl font-extrabold text-[#1a1c1e] dark:text-[#eff1ef]">
+              6 Kali
+            </div>
+            <div className="text-sm md:text-sm text-[#5a6167] dark:text-[#9aa399] mt-0.5">
+              Disiram
+            </div>
+          </div>
+        </div>
+
+        {/* Card 2: Kondisi Tanah */}
+        <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-3.5 md:p-5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs relative text-center">
+          <div className="flex justify-center items-center gap-2">
+            <span className="text-sm md:text-base font-semibold text-[#5a6167] dark:text-[#9aa399]">
+              Kondisi Tanah
+            </span>
+            <AlertTriangle className="w-4 h-4 text-[#c2410c]" />
+          </div>
+          <div className="mt-2">
+            <div className="text-2xl md:text-3xl font-extrabold text-[#c2410c] dark:text-[#fb923c] leading-tight">
+              Cukup Lembap
+            </div>
+            <div className="text-sm md:text-sm text-[#5a6167] dark:text-[#9aa399] mt-0.5">
+              Rata-rata 29.4%
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Kartu 1: kontrol grafik (petak + rentang + unduh) */}
       <div className="lift col-span-2 md:col-span-1 bg-white dark:bg-[#1e2220] rounded-2xl p-3 md:p-4 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-2.5">
       <div className="flex items-center gap-2">
@@ -263,43 +301,6 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         </button>
       </div>
 
-      {/* Metric Cards — kolom 2 & 3, sejajar kartu kontrol */}
-        {/* Card 1: Penyiraman */}
-        <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-3.5 md:p-5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs relative text-center">
-          <div className="flex justify-center items-center gap-2">
-            <span className="text-xs md:text-sm font-medium text-[#5a6167] dark:text-[#9aa399]">
-              Penyiraman
-            </span>
-            <RefreshCw className="w-4 h-4 text-[#1b5e20] dark:text-[#81c784]" />
-          </div>
-          <div className="mt-2">
-            <div className="text-xl md:text-2xl font-extrabold text-[#1a1c1e] dark:text-[#eff1ef]">
-              6 Kali
-            </div>
-            <div className="text-[11px] md:text-xs text-[#5a6167] dark:text-[#9aa399] mt-0.5">
-              Disiram
-            </div>
-          </div>
-        </div>
-
-        {/* Card 2: Kondisi Tanah */}
-        <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-3.5 md:p-5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs relative text-center">
-          <div className="flex justify-center items-center gap-2">
-            <span className="text-xs md:text-sm font-medium text-[#5a6167] dark:text-[#9aa399]">
-              Kondisi Tanah
-            </span>
-            <AlertTriangle className="w-4 h-4 text-[#c2410c]" />
-          </div>
-          <div className="mt-2">
-            <div className="text-[15px] md:text-lg font-extrabold text-[#c2410c] dark:text-[#fb923c] leading-tight">
-              Cukup Lembap
-            </div>
-            <div className="text-[11px] md:text-xs text-[#5a6167] dark:text-[#9aa399] mt-0.5">
-              Rata-rata 29.4%
-            </div>
-          </div>
-        </div>
-      </div>
 
       {/* Moisture Line Chart Card — diperlebar */}
       <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-4 md:px-6 md:py-5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-3 md:-mx-2">
@@ -503,7 +504,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                             <div className="font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
                               {log.petakName}
                             </div>
-                            <div className="text-[11px] md:text-xs text-[#5a6167] dark:text-[#9aa399]">
+                            <div className="text-sm md:text-sm text-[#5a6167] dark:text-[#9aa399]">
                               {log.variety}
                             </div>
                           </div>
