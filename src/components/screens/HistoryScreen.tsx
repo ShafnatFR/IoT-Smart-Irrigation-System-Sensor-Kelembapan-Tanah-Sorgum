@@ -76,9 +76,47 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
 
   return (
     <div className="space-y-4 md:space-y-6 pb-20 md:pb-6 pt-1 md:pt-2">
-      {/* Top Petak Selector & Export Button + Metrics */}
-      <div className="md:grid md:grid-cols-[1fr_auto] md:gap-4 md:items-start space-y-4 md:space-y-0">
-        <div className="space-y-4">
+      {/* Metric Cards — paling atas, rata tengah */}
+      <div className="grid grid-cols-2 gap-3 md:gap-4 max-w-md md:max-w-xl mx-auto w-full">
+        {/* Card 1: Penyiraman */}
+        <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-3.5 md:p-5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs relative text-center">
+          <div className="flex justify-center items-center gap-2">
+            <span className="text-xs md:text-sm font-medium text-[#5a6167] dark:text-[#9aa399]">
+              Penyiraman
+            </span>
+            <RefreshCw className="w-4 h-4 text-[#1b5e20] dark:text-[#81c784]" />
+          </div>
+          <div className="mt-2">
+            <div className="text-xl md:text-2xl font-extrabold text-[#1a1c1e] dark:text-[#eff1ef]">
+              6 Kali
+            </div>
+            <div className="text-[11px] md:text-xs text-[#5a6167] dark:text-[#9aa399] mt-0.5">
+              Disiram
+            </div>
+          </div>
+        </div>
+
+        {/* Card 2: Kondisi Tanah */}
+        <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-3.5 md:p-5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs relative text-center">
+          <div className="flex justify-center items-center gap-2">
+            <span className="text-xs md:text-sm font-medium text-[#5a6167] dark:text-[#9aa399]">
+              Kondisi Tanah
+            </span>
+            <AlertTriangle className="w-4 h-4 text-[#c2410c]" />
+          </div>
+          <div className="mt-2">
+            <div className="text-[15px] md:text-lg font-extrabold text-[#c2410c] dark:text-[#fb923c] leading-tight">
+              Cukup Lembap
+            </div>
+            <div className="text-[11px] md:text-xs text-[#5a6167] dark:text-[#9aa399] mt-0.5">
+              Rata-rata 29.4%
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Filter 2 kolom: pilih petak (kiri) + rentang waktu (kanan) + tombol unduh */}
+      <div className="md:grid md:grid-cols-[1fr_1fr_auto] md:gap-4 md:items-stretch space-y-3 md:space-y-0">
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <button
@@ -133,26 +171,17 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
             </div>
           )}
         </div>
-
-        <button
-          onClick={onExportLogs}
-          aria-label="Unduh Catatan Riwayat"
-          title="Unduh Catatan"
-          className="w-12 h-12 rounded-2xl bg-white dark:bg-[#1e2220] border border-[#e0e0e0] dark:border-[#2c332e] flex items-center justify-center text-[#1a1c1e] dark:text-[#eff1ef] hover:bg-[#f5f7f5] shadow-xs transition-colors shrink-0"
-        >
-          <Download className="w-5 h-5 text-[#1a1c1e] dark:text-[#eff1ef]" />
-        </button>
       </div>
 
       {/* Segmented Filter Buttons */}
-      <div className="flex bg-[#e8eae8] dark:bg-[#252a27] p-1 rounded-xl gap-1">
+      <div className="flex bg-[#e8eae8] dark:bg-[#252a27] p-1 rounded-xl gap-1 md:self-center">
         {(['7 Hari Terakhir', '30 Hari', 'Bulan Ini'] as const).map((tab) => {
           const isActive = timeRange === tab;
           return (
             <button
               key={tab}
               onClick={() => setTimeRange(tab)}
-              className={`flex-1 py-1.5 rounded-lg text-xs font-bold transition-all ${
+              className={`flex-1 py-1.5 md:py-2.5 px-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
                 isActive
                   ? 'bg-[#1b5e20] text-white shadow-xs'
                   : 'text-[#41493e] dark:text-[#9aa399] hover:text-[#1a1c1e]'
@@ -163,46 +192,16 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
           );
         })}
       </div>
-      </div>
 
-      {/* 2 Metric Cards Side-by-Side */}
-      <div className="grid grid-cols-2 md:flex md:flex-col gap-3 md:gap-4 md:w-56 lg:w-64">
-        {/* Card 1: Penyiraman */}
-        <div className="bg-white dark:bg-[#1e2220] rounded-2xl p-3.5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs relative">
-          <div className="flex justify-between items-start">
-            <span className="text-xs font-medium text-[#5a6167] dark:text-[#9aa399]">
-              Penyiraman
-            </span>
-            <RefreshCw className="w-4 h-4 text-[#1b5e20] dark:text-[#81c784]" />
-          </div>
-          <div className="mt-2">
-            <div className="text-xl font-extrabold text-[#1a1c1e] dark:text-[#eff1ef]">
-              6 Kali
-            </div>
-            <div className="text-[11px] text-[#5a6167] dark:text-[#9aa399] mt-0.5">
-              Disiram
-            </div>
-          </div>
-        </div>
-
-        {/* Card 2: Kondisi Tanah */}
-        <div className="bg-white dark:bg-[#1e2220] rounded-2xl p-3.5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs relative">
-          <div className="flex justify-between items-start">
-            <span className="text-xs font-medium text-[#5a6167] dark:text-[#9aa399]">
-              Kondisi Tanah
-            </span>
-            <AlertTriangle className="w-4 h-4 text-[#c2410c]" />
-          </div>
-          <div className="mt-2">
-            <div className="text-[15px] font-extrabold text-[#c2410c] dark:text-[#fb923c] leading-tight">
-              Cukup Lembap
-            </div>
-            <div className="text-[11px] text-[#5a6167] dark:text-[#9aa399] mt-0.5">
-              Rata-rata 29.4%
-            </div>
-          </div>
-        </div>
-      </div>
+        <button
+          onClick={onExportLogs}
+          aria-label="Unduh Catatan Riwayat"
+          title="Unduh Catatan"
+          className="w-full md:w-12 md:h-auto md:min-h-[64px] h-12 rounded-2xl bg-white dark:bg-[#1e2220] border border-[#e0e0e0] dark:border-[#2c332e] flex items-center justify-center gap-2 text-[#1a1c1e] dark:text-[#eff1ef] hover:bg-[#f5f7f5] shadow-xs transition-colors shrink-0 text-xs font-bold md:text-[0px]"
+        >
+          <Download className="w-5 h-5 text-[#1a1c1e] dark:text-[#eff1ef]" />
+          <span className="md:hidden">Unduh Catatan</span>
+        </button>
       </div>
 
       {/* Moisture Line Chart Card */}
