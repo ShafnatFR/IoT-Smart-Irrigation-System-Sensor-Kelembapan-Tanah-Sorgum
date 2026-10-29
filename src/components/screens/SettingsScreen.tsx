@@ -200,6 +200,9 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
       </div>
 
+      {/* Grid 2 kolom: koneksi+notifikasi kiri, teks+tombol kanan */}
+      <div className="md:grid md:grid-cols-2 md:gap-4 md:items-start space-y-5 md:space-y-0">
+      <div className="space-y-5">
       {/* Section 2: Koneksi Alat ke HP */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between px-1">
@@ -387,6 +390,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
       </div>
 
+      </div>
+      <div className="space-y-5">
       {/* Section 4: Ukuran Teks Aplikasi (Bisa digeser kanan & kiri) */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between px-1">
@@ -463,6 +468,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           <RotateCcw className="w-3.5 h-3.5" />
           <span>Kembalikan ke Setelan Awal</span>
         </button>
+      </div>
+      </div>
       </div>
     </div>
   );
