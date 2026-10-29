@@ -75,13 +75,8 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
 
   // jumlah titik + label ikut filter
   const N = timeRange === 'live' ? 24 : timeRange === '7 Hari Terakhir' ? 7 : 30;
-  const dayLabels = Array.from({ length: N }, (_, i) => {
-    if (timeRange === 'live') {
-      // label jam:menit mundur per 10 menit dari sekarang
-      const now = new Date();
-      const t = new Date(now.getTime() - (N - 1 - i) * 10 * 60 * 1000);
-      return t.getHours().toString().padStart(2, '0') + ':' + t.getMinutes().toString().padStart(2, '0');
-    }
+  const dayLabels: string[] = Array.from({ length: N }, (_, i) => {
+    if (timeRange === 'live') return '';
     return `${i + 1}`;
   });
 
