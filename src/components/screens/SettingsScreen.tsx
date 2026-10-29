@@ -99,21 +99,19 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <h2 className="text-[14.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
               Alat-Alat di Kebun
             </h2>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onOpenDeviceModal(undefined, false, true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-dashed border-[#1b5e20] dark:border-[#81c784] text-[#1b5e20] dark:text-[#81c784] hover:bg-[#e8f5e9]/70 dark:hover:bg-[#1b3d22]/30 font-bold text-[11px] transition-all cursor-pointer"
-            >
-              <PlusCircle className="w-3.5 h-3.5" />
-              <span>+ Tambah Alat</span>
-            </button>
             <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#c7ecc5] dark:bg-[#1b4322] text-[#022109] dark:text-[#91d78a] text-[11px] font-semibold">
               <span className="w-2 h-2 rounded-full bg-[#1b5e20] dark:bg-[#81c784]" />
               <span>Semua Normal</span>
             </div>
           </div>
+          <button
+            type="button"
+            onClick={() => onOpenDeviceModal(undefined, false, true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-dashed border-[#1b5e20] dark:border-[#81c784] text-[#1b5e20] dark:text-[#81c784] hover:bg-[#e8f5e9]/70 dark:hover:bg-[#1b3d22]/30 font-bold text-[11px] transition-all cursor-pointer shrink-0"
+          >
+            <PlusCircle className="w-3.5 h-3.5" />
+            <span>+ Tambah Alat</span>
+          </button>
         </div>
 
         {/* List of hardware */}
