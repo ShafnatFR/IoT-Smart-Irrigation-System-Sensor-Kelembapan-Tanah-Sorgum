@@ -68,24 +68,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       {/* Detailed Weather Card with Hourly Forecast */}
       <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-4 md:p-6 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-3.5 md:space-y-5">
         {/* Weather Main Header */}
-        <div>
-          <div className="flex items-center justify-end text-xs text-[#5a6167] dark:text-[#9aa399] mb-1.5">
+        <div className="flex items-center gap-3">
+          <div className="w-11 h-11 rounded-2xl bg-amber-50 dark:bg-amber-950/40 flex items-center justify-center shrink-0 border border-amber-200/50 dark:border-amber-900/30">
+            {renderWeatherIcon(activeHourly.icon, 'w-6 h-6')}
+          </div>
+          <div className="flex items-baseline gap-2">
+            <h2 className="text-[14.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] leading-tight">
+              {activeHourly.condition}
+            </h2>
             <span className="font-extrabold text-[#1a1c1e] dark:text-[#eff1ef] text-base">
               {activeHourly.temp}°C
             </span>
-          </div>
-
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-amber-50 dark:bg-amber-950/40 flex items-center justify-center shrink-0 border border-amber-200/50 dark:border-amber-900/30">
-                {renderWeatherIcon(activeHourly.icon, 'w-6 h-6')}
-              </div>
-              <div>
-                <h2 className="text-[14.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] leading-tight">
-                  {activeHourly.condition}, Belum Ada Hujan
-                </h2>
-              </div>
-            </div>
           </div>
         </div>
 
