@@ -295,8 +295,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         })}
       </div>
 
-      {/* Tabel Riwayat Siram Terbaru */}
-      <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs overflow-hidden">
+      {/* Tabel Riwayat Siram Terbaru — tablet/desktop saja */}
+      <div className="hidden md:block lift bg-white dark:bg-[#1e2220] rounded-2xl border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs overflow-hidden">
         <div className="flex items-center justify-between px-4 md:px-6 py-3.5 border-b border-[#f0f2f0] dark:border-[#2c332e]">
           <div>
             <h3 className="text-[14.5px] md:text-base font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
