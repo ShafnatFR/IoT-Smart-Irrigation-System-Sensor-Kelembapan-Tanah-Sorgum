@@ -30,6 +30,17 @@ function seriesForPetak(base: number, offset: number, n = 30): number[] {
 
 type ModeFilter = 'live' | '7 Hari Terakhir' | '30 Hari' | 'Bulan Ini';
 
+const LIVE_PRESETS: { label: string; seconds: number }[] = [
+  { label: '5 dtk', seconds: 5 },
+  { label: '10 dtk', seconds: 10 },
+  { label: '30 dtk', seconds: 30 },
+  { label: '1 mnt', seconds: 60 },
+  { label: '5 mnt', seconds: 300 },
+];
+
+const formatInterval = (s: number) =>
+  s < 60 ? `${s} detik` : s < 3600 ? `${Math.round(s / 60)} menit` : `${+(s / 3600).toFixed(1)} jam`;
+
 interface HistoryScreenProps {
   petaks: PetakData[];
   selectedPetakId: string;
@@ -53,8 +64,11 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   const [activePointIndex, setActivePointIndex] = useState<number | null>(6);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isRangeOpen, setIsRangeOpen] = useState(false);
-  // liveTick memicu simulasi realtime tiap 5 detik saat mode Live aktif
+  // liveTick memicu simulasi realtime; interval bisa diatur user (detik)
   const [liveTick, setLiveTick] = useState(0);
+  const [liveSeconds, setLiveSeconds] = useState<number>(10);
+  const [customInput, setCustomInput] = useState<string>('10');
+  const [customUnit, setCustomUnit] = useState<'detik' | 'menit' | 'jam'>('detik');
   // Mode "semua petak": dropdown diganti opsi Semua Petak
   const [viewAllPetaks, setViewAllPetaks] = useState(false);
 
@@ -63,9 +77,10 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
 
   useEffect(() => {
     if (timeRange !== 'live') return;
-    const id = window.setInterval(() => setLiveTick((t) => t + 1), 5000);
+    const ms = Math.max(1, liveSeconds) * 1000;
+    const id = window.setInterval(() => setLiveTick((t) => t + 1), ms);
     return () => window.clearInterval(id);
-  }, [timeRange]);
+  }, [timeRange, liveSeconds]);
 
   const shownPetaks = useMemo(
     () => (viewAllPetaks ? petaks : [currentPetak]),
@@ -541,12 +556,84 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
           </div>
         </div>
 
-        {/* Indikator live kecil */}
+        {/* Panel atur interval live */}
         {isLive && (
-          <p className="flex items-center gap-1.5 px-1 text-[11px] md:text-xs text-[#5a6167] dark:text-[#9aa399]">
-            <Radio className="w-3.5 h-3.5 text-[#b71c1c] animate-pulse" />
-            Grafik live: 1 titik = 10 menit, bergeser otomatis.
-          </p>
+          <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs p-3 md:p-4 space-y-2.5">
+            <div className="flex items-center justify-between px-1">
+              <span className="flex items-center gap-1.5 text-xs md:text-[13px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
+                <Radio className="w-3.5 h-3.5 text-[#b71c1c] animate-pulse" />
+                Interval Realtime
+              </span>
+              <span className="px-2.5 py-1 rounded-full bg-[#ffdad6] dark:bg-[#5c1d1d] text-[#b71c1c] dark:text-[#ffb4ab] text-[11px] font-bold">
+                Tiap {formatInterval(liveSeconds)}
+              </span>
+            </div>
+
+            {/* Preset cepat */}
+            <div className="flex flex-wrap gap-2">
+              {LIVE_PRESETS.map((preset) => {
+                const active = liveSeconds === preset.seconds;
+                return (
+                  <button
+                    key={preset.label}
+                    onClick={() => {
+                      setLiveSeconds(preset.seconds);
+                      setCustomInput(String(preset.seconds < 60 ? preset.seconds : preset.seconds < 3600 ? preset.seconds / 60 : preset.seconds / 3600));
+                      setCustomUnit(preset.seconds < 60 ? 'detik' : preset.seconds < 3600 ? 'menit' : 'jam');
+                      setLiveTick((t) => t + 1);
+                    }}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                      active
+                        ? 'bg-[#1b5e20] text-white shadow-xs'
+                        : 'bg-[#f2f4f2] dark:bg-[#252a27] text-[#41493e] dark:text-[#9aa399] hover:text-[#1b5e20]'
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Input custom dinamis */}
+            <form
+              className="flex gap-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const num = Number(customInput.replace(',', '.'));
+                if (!num || num <= 0) return;
+                const mult = customUnit === 'detik' ? 1 : customUnit === 'menit' ? 60 : 3600;
+                setLiveSeconds(Math.max(1, Math.round(num * mult)));
+                setLiveTick((t) => t + 1);
+              }}
+            >
+              <input
+                type="number"
+                min={1}
+                step="any"
+                value={customInput}
+                onChange={(e) => setCustomInput(e.target.value)}
+                aria-label="Nilai interval custom"
+                placeholder="cth: 15"
+                className="flex-1 min-w-0 bg-[#f8faf8] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] rounded-xl px-3 py-2 text-xs md:text-[13px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] focus:outline-none focus:border-[#1b5e20]"
+              />
+              <select
+                value={customUnit}
+                onChange={(e) => setCustomUnit(e.target.value as 'detik' | 'menit' | 'jam')}
+                aria-label="Satuan interval"
+                className="bg-[#f8faf8] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] rounded-xl px-2.5 py-2 text-xs md:text-[13px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] focus:outline-none focus:border-[#1b5e20] cursor-pointer"
+              >
+                <option value="detik">Detik</option>
+                <option value="menit">Menit</option>
+                <option value="jam">Jam</option>
+              </select>
+              <button
+                type="submit"
+                className="px-4 py-2 rounded-xl bg-[#1b5e20] hover:bg-[#102f15] text-white font-bold text-xs md:text-[13px] transition-colors cursor-pointer shrink-0"
+              >
+                Terapkan
+              </button>
+            </form>
+          </div>
         )}
       </div>
     </div>
