@@ -73,16 +73,34 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     [viewAllPetaks, selectedPetakId, petaks]
   );
 
-  // label 30 hari: angka 1 ... 30
-  const N = 30;
-  const dayLabels = Array.from({ length: N }, (_, i) => `${i + 1}`);
+  // jumlah titik + label ikut filter
+  const N = timeRange === 'live' ? 24 : timeRange === '7 Hari Terakhir' ? 7 : 30;
+  const dayLabels = Array.from({ length: N }, (_, i) => {
+    if (timeRange === 'live') {
+      // label jam:menit mundur per 10 menit dari sekarang
+      const now = new Date();
+      const t = new Date(now.getTime() - (N - 1 - i) * 10 * 60 * 1000);
+      return t.getHours().toString().padStart(2, '0') + ':' + t.getMinutes().toString().padStart(2, '0');
+    }
+    return `${i + 1}`;
+  });
 
   const allSeries = useMemo(() => {
     return shownPetaks.map((petak, pi) => {
-      // goyangan kecil tiap tick agar garis "hidup" di mode Live
-      const wobble =
-        timeRange === 'live' ? Math.sin(liveTick / 2 + pi) * 1.5 + Math.cos(liveTick + pi * 2) * 1 : 0;
-      const vals = seriesForPetak(petak.moisture + (timeRange === 'live' ? wobble : 0), pi * 3, N);
+      if (timeRange === 'live') {
+        // gaya trading: deret bergeser tiap tick, titik baru = live + noise kecil
+        const now = new Date();
+        const seed = now.getMinutes() + liveTick + pi * 7;
+        const vals: number[] = [];
+        for (let i = 0; i < N; i++) {
+          const wave = Math.sin((i + liveTick * 0.6) / 2.2 + pi) * 2.2;
+          const last = i === N - 1;
+          const v = petak.moisture + wave - pi * 2 + (last ? Math.sin(seed) * 1.2 : 0);
+          vals.push(Math.max(15, Math.min(55, v)));
+        }
+        return vals;
+      }
+      const vals = seriesForPetak(petak.moisture, pi * 3, N);
       if (timeRange === '30 Hari') return vals.map((v) => v - 1.5);
       if (timeRange === 'Bulan Ini') return vals.map((v) => v + 1);
       return vals;
@@ -269,7 +287,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
               )}
             </div>
             <div className="text-[11px] text-[#5a6167] dark:text-[#9aa399]">
-              {isLive ? 'Diperbarui tiap 5 detik' : 'Rentang waktu grafik'}
+              {isLive ? 'Data live per 10 menit' : 'Rentang waktu grafik'}
             </div>
           </div>
           <ChevronDown className={`w-4 h-4 text-[#5a6167] shrink-0 transition-transform ${isRangeOpen ? 'rotate-180' : ''}`} />
@@ -543,7 +561,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         {isLive && (
           <p className="flex items-center gap-1.5 px-1 text-[11px] md:text-xs text-[#5a6167] dark:text-[#9aa399]">
             <Radio className="w-3.5 h-3.5 text-[#b71c1c] animate-pulse" />
-            Data diperbarui otomatis tiap 5 detik (simulasi).
+            Grafik live: 1 titik = 10 menit, bergeser otomatis.
           </p>
         )}
       </div>
