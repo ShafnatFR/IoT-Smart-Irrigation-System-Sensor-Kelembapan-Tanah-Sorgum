@@ -7,8 +7,6 @@ import {
   ArrowRight,
   Check,
   Clock,
-  Droplets,
-  Hand,
   Radio,
 } from 'lucide-react';
 import { PetakData, WaterLogEntry, DayMoisturePoint } from '../../types';
@@ -513,19 +511,8 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                         </div>
                       </td>
                       <td className="px-4 md:px-5 py-3">
-                        <div className="flex items-center gap-2.5">
-                          <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
-                            isAuto
-                              ? 'bg-[#c7ecc5] dark:bg-[#1b4322] text-[#1b5e20] dark:text-[#91d78a]'
-                              : 'bg-[#f2f4f2] dark:bg-[#252a27] text-[#5a6167]'
-                          }`}>
-                            {isAuto ? <Droplets className="w-4 h-4" /> : <Hand className="w-4 h-4" />}
-                          </div>
-                          <div>
-                            <div className="font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
-                              {log.petakName.replace('Petak ', '')}
-                            </div>
-                          </div>
+                        <div className="font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
+                          {log.petakName.replace('Petak ', '')}
                         </div>
                       </td>
                       <td className="px-4 md:px-5 py-3 text-[#41493e] dark:text-[#c4e9c2]">
