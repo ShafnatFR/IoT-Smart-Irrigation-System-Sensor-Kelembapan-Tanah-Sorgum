@@ -44,7 +44,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   return (
     <aside
       aria-label="Navigasi Tablet dan Desktop"
-      className="hidden md:flex w-60 lg:w-72 shrink-0 flex-col gap-1 border-r border-[#e0e0e0] dark:border-[#202522] bg-white md:dark:bg-[#161816] p-4 lg:p-5 md:sticky md:top-0 md:h-screen"
+      className="hidden md:flex w-60 lg:w-72 shrink-0 self-stretch flex-col gap-1 border-r border-[#e0e0e0] dark:border-[#202522] bg-white md:dark:bg-[#161816] p-4 lg:p-5 md:sticky md:top-0 md:h-screen md:max-h-screen md:overflow-y-auto"
     >
       {/* Brand */}
       <div className="flex items-center gap-3 px-1.5 pb-4">

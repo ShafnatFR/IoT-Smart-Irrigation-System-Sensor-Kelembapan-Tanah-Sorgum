@@ -281,7 +281,7 @@ export default function App() {
 
   return (
     <div
-      className={`min-h-screen bg-[#edf1ed] dark:bg-[#0c0e0d] flex flex-col items-center justify-start py-0 sm:py-6 md:py-0 md:px-0 md:bg-[#f5f7f5] md:dark:bg-[#121413] selection:bg-[#c4e9c2] selection:text-[#1b5e20] ${darkMode ? 'dark' : ''}`}
+      className={`min-h-screen bg-[#edf1ed] dark:bg-[#0c0e0d] flex flex-col md:block items-center justify-start py-0 sm:py-6 md:py-0 md:px-0 md:bg-[#f5f7f5] md:dark:bg-[#121413] selection:bg-[#c4e9c2] selection:text-[#1b5e20] ${darkMode ? 'dark' : ''}`}
     >
       {/* Quick Desktop Screen Switcher (visible on desktop viewports to easily preview all 5 screens in Light Mode) */}
       <header className="hidden sm:flex md:hidden items-center justify-between w-full mb-2 px-1 text-xs text-[#5a6167] dark:text-[#9aa399]">
@@ -350,7 +350,7 @@ export default function App() {
       {/* Main Frame: phone look on mobile, wide panel on tablet/desktop */}
       <div
         style={{ zoom: fontSizePercent / 100 }}
-        className="w-full max-w-md md:max-w-none bg-[#f5f7f5] dark:bg-[#121413] min-h-screen md:min-h-screen flex flex-col md:flex-row relative overflow-hidden transition-[zoom] duration-150 sm:rounded-3xl sm:shadow-2xl sm:border border-[#e0e0e0] dark:border-[#202522] md:rounded-none md:border-0 md:shadow-none"
+        className="w-full max-w-md md:max-w-none mx-auto sm:mx-auto md:mx-0 bg-[#f5f7f5] dark:bg-[#121413] min-h-screen flex flex-col md:flex-row md:items-stretch relative overflow-visible md:overflow-visible transition-[zoom] duration-150 sm:rounded-3xl sm:shadow-2xl sm:border border-[#e0e0e0] dark:border-[#202522] md:rounded-none md:border-0 md:shadow-none"
       >
         {/* Sidebar nav for tablet & desktop */}
         <DesktopSidebar
