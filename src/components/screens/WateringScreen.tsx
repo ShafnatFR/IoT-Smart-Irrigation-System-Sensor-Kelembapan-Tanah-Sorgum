@@ -11,7 +11,9 @@ import {
   Plus,
   Play,
   Check,
+  Info,
   Sparkles,
+  X,
 } from 'lucide-react';
 import { PetakData, WateringPattern } from '../../types';
 
@@ -64,6 +66,13 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
   const [selectedPattern, setSelectedPattern] = useState<WateringPattern>('Mode Kabut (Mist / Embun)');
   const [durationMinutes, setDurationMinutes] = useState<number>(15);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [infoPattern, setInfoPattern] = useState<{
+    id: WateringPattern;
+    title: string;
+    subtitle: string;
+    description: string;
+    icon: React.ElementType;
+  } | null>(null);
 
   const hasDryPetak = petaks.some((p) => p.moisture < 30);
   const isCurrentDry = currentPetak.moisture < 30;
@@ -377,7 +386,7 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
                         : 'border-[#e0e0e0] dark:border-[#2c332e] bg-white dark:bg-[#1e2220] hover:border-[#b0bec5]'
                     }`}
                   >
-                    <div className="flex items-center justify-between mb-2">
+                    <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2.5">
                         <div className={`w-9 h-9 rounded-xl flex items-center justify-center ${
                           isSelected
@@ -396,15 +405,24 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
                         </div>
                       </div>
 
-                      {isSelected && (
-                        <div className="w-5 h-5 rounded-full bg-[#1b5e20] dark:bg-[#81c784] text-white dark:text-[#191c1b] flex items-center justify-center shrink-0">
-                          <Check className="w-3.5 h-3.5 stroke-[3]" />
-                        </div>
-                      )}
-                    </div>
-
-                    <div className="text-[10.5px] md:text-xs text-[#5a6167] dark:text-[#9aa399] mt-1 leading-snug">
-                      {pat.description}
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setInfoPattern(pat);
+                          }}
+                          aria-label={`Info ${pat.title}`}
+                          className="w-6 h-6 rounded-full bg-[#f2f4f2] dark:bg-[#252a27] hover:bg-[#e8f5e9] dark:hover:bg-[#1b3d22] text-[#5a6167] dark:text-[#9aa399] hover:text-[#1b5e20] dark:hover:text-[#81c784] flex items-center justify-center transition-colors cursor-pointer"
+                        >
+                          <Info className="w-3.5 h-3.5" />
+                        </button>
+                        {isSelected && (
+                          <div className="w-5 h-5 rounded-full bg-[#1b5e20] dark:bg-[#81c784] text-white dark:text-[#191c1b] flex items-center justify-center">
+                            <Check className="w-3.5 h-3.5 stroke-[3]" />
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </button>
                 );
@@ -476,6 +494,54 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
         <Play className="w-4 h-4 fill-white text-white" />
         <span>Mulai Siram {currentPetak.name} ({durationMinutes} Menit)</span>
       </button>
+
+      {/* Modal info pola siram */}
+      {infoPattern && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs"
+          onClick={() => setInfoPattern(null)}
+        >
+          <div
+            className="w-full max-w-sm bg-white dark:bg-[#1e2220] rounded-2xl border border-[#e0e0e0] dark:border-[#2c332e] overflow-hidden shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-3 p-4 border-b border-[#f0f2f0] dark:border-[#2c332e]">
+              <div className="w-10 h-10 rounded-xl bg-[#e8f5e9] dark:bg-[#1b3d22] text-[#1b5e20] dark:text-[#81c784] flex items-center justify-center shrink-0">
+                <infoPattern.icon className="w-5 h-5" />
+              </div>
+              <div className="flex-1 min-w-0">
+                <h3 className="text-[15px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
+                  {infoPattern.title}
+                </h3>
+                <p className="text-xs font-semibold text-[#1b5e20] dark:text-[#81c784]">
+                  {infoPattern.subtitle}
+                </p>
+              </div>
+              <button
+                onClick={() => setInfoPattern(null)}
+                aria-label="Tutup info pola"
+                className="w-8 h-8 rounded-lg hover:bg-black/5 dark:hover:bg-white/10 flex items-center justify-center text-[#5a6167] dark:text-[#9aa399] transition-colors cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-4 space-y-3">
+              <p className="text-[13px] text-[#41493e] dark:text-[#c4e9c2] leading-relaxed">
+                {infoPattern.description}
+              </p>
+              <button
+                onClick={() => {
+                  setSelectedPattern(infoPattern.id);
+                  setInfoPattern(null);
+                }}
+                className="w-full h-11 rounded-xl bg-[#1b5e20] hover:bg-[#102f15] text-white font-bold text-sm transition-colors cursor-pointer"
+              >
+                Pakai {infoPattern.title}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
