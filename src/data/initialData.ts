@@ -14,6 +14,8 @@ export const INITIAL_PETAKS: PetakData[] = [
     sensorId: 'SN-SORGUM-A01',
     hardwareModel: 'ESP32-LoRa-Moisture Pro v2',
     temperature: 30.5,
+    apiEndpoint: 'https://api.iot-sorgum.id/v1/sensors/petak-a',
+    apiToken: 'tok_lora_a01_sec99x',
   },
   {
     id: 'petak-b',
@@ -28,6 +30,8 @@ export const INITIAL_PETAKS: PetakData[] = [
     sensorId: 'SN-SORGUM-B02',
     hardwareModel: 'ESP32-LoRa-Moisture Pro v2',
     temperature: 31.8,
+    apiEndpoint: 'https://api.iot-sorgum.id/v1/sensors/petak-b',
+    apiToken: 'tok_lora_b02_sec88y',
   },
   {
     id: 'petak-c',
@@ -42,6 +46,8 @@ export const INITIAL_PETAKS: PetakData[] = [
     sensorId: 'SN-SORGUM-C03',
     hardwareModel: 'ESP32-LoRa-Moisture Pro v2',
     temperature: 29.8,
+    apiEndpoint: 'https://api.iot-sorgum.id/v1/sensors/petak-c',
+    apiToken: 'tok_lora_c03_sec77z',
   },
 ];
 
@@ -66,7 +72,7 @@ export const INITIAL_LOGS: WaterLogEntry[] = [
     shortDate: '28 Okt, 06.00 Pagi',
     durationMinutes: 15,
     mode: 'Otomatis',
-    pattern: 'Tetes Pelan',
+    pattern: 'Mode Kabut (Mist / Embun)',
     waterVolumeLiters: 30,
   },
   {
@@ -79,7 +85,7 @@ export const INITIAL_LOGS: WaterLogEntry[] = [
     shortDate: '27 Okt, 17.20 Sore',
     durationMinutes: 10,
     mode: 'Siram Sendiri',
-    pattern: 'Semprot Biasa',
+    pattern: 'Mode Menyebar / Melebar (Wide / Spread)',
     waterVolumeLiters: 35,
   },
   {
@@ -92,7 +98,7 @@ export const INITIAL_LOGS: WaterLogEntry[] = [
     shortDate: '26 Okt, 06.00 Pagi',
     durationMinutes: 15,
     mode: 'Otomatis',
-    pattern: 'Tetes Pelan',
+    pattern: 'Mode Kabut (Mist / Embun)',
     waterVolumeLiters: 30,
   },
   {
@@ -105,7 +111,7 @@ export const INITIAL_LOGS: WaterLogEntry[] = [
     shortDate: '25 Okt, 06.00 Pagi',
     durationMinutes: 15,
     mode: 'Otomatis',
-    pattern: 'Tetes Pelan',
+    pattern: 'Mode Rotasi 360 Derajat',
     waterVolumeLiters: 30,
   },
   {
@@ -118,7 +124,7 @@ export const INITIAL_LOGS: WaterLogEntry[] = [
     shortDate: '23 Okt, 06.30 Pagi',
     durationMinutes: 20,
     mode: 'Siram Sendiri',
-    pattern: 'Tetes Pelan',
+    pattern: 'Mode Fokus / Lurus / Jet (Stream)',
     waterVolumeLiters: 40,
   },
   {
@@ -131,7 +137,7 @@ export const INITIAL_LOGS: WaterLogEntry[] = [
     shortDate: '21 Okt, 06.00 Pagi',
     durationMinutes: 15,
     mode: 'Otomatis',
-    pattern: 'Tetes Pelan',
+    pattern: 'Mode Kabut (Mist / Embun)',
     waterVolumeLiters: 30,
   },
 ];
@@ -146,4 +152,6 @@ export const INITIAL_SETTINGS: SettingsState = {
   tankWaterLevel: 88,
   isDeviceConnected: true,
   lastPingMs: 38,
+  pumpApiEndpoint: 'https://api.iot-sorgum.id/v1/actuators/pump-main',
+  pumpApiToken: 'tok_pump_relay_sec11w',
 };

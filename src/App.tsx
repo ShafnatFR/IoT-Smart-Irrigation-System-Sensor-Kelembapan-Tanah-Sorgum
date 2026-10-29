@@ -35,7 +35,17 @@ export default function App() {
   const [settings, setSettings] = useState<SettingsState>(INITIAL_SETTINGS);
 
   // UI display options
-  const [fontScale, setFontScale] = useState<'normal' | 'large' | 'xlarge'>('normal');
+  const [fontSizePercent, setFontSizePercent] = useState<number>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('app_font_size_percent');
+      if (saved) {
+        const parsed = Number(saved);
+        if (!isNaN(parsed) && parsed >= 85 && parsed <= 130) return parsed;
+      }
+    }
+    return 100;
+  });
+  const [isFontSizeOpen, setIsFontSizeOpen] = useState(false);
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     if (typeof window !== 'undefined') {
       const saved = localStorage.getItem('theme_preference');
@@ -51,7 +61,7 @@ export default function App() {
   const [isWateringMinimized, setIsWateringMinimized] = useState(false);
   const [wateringTargetPetak, setWateringTargetPetak] = useState<PetakData>(INITIAL_PETAKS[1]);
   const [wateringDuration, setWateringDuration] = useState<number>(15);
-  const [wateringPattern, setWateringPattern] = useState<WateringPattern>('Tetes Pelan');
+  const [wateringPattern, setWateringPattern] = useState<WateringPattern>('Mode Kabut (Mist / Embun)');
 
   const [deviceModalOpen, setDeviceModalOpen] = useState(false);
   const [deviceModalPetak, setDeviceModalPetak] = useState<PetakData | null>(null);
@@ -78,11 +88,14 @@ export default function App() {
     }
   }, []);
 
-  // Functional Font Size Scaling
+  // Functional Font Size Scaling (live update via left-right slider)
   useEffect(() => {
-    const rootSize = fontScale === 'large' ? '18px' : fontScale === 'xlarge' ? '20px' : '16px';
-    document.documentElement.style.fontSize = rootSize;
-  }, [fontScale]);
+    try {
+      localStorage.setItem('app_font_size_percent', String(fontSizePercent));
+    } catch (e) {
+      // ignore
+    }
+  }, [fontSizePercent]);
 
   // Scroll to top on tab or subview change
   useEffect(() => {
@@ -125,19 +138,9 @@ export default function App() {
     }, 2800);
   };
 
-  const handleToggleFontScale = () => {
-    setFontScale((prev) => {
-      if (prev === 'normal') {
-        showToast('Aa Ukuran Font: Besar (112%)');
-        return 'large';
-      }
-      if (prev === 'large') {
-        showToast('Aa Ukuran Font: Sangat Besar (125%)');
-        return 'xlarge';
-      }
-      showToast('Aa Ukuran Font: Standar (100%)');
-      return 'normal';
-    });
+  const handleFontSizeChange = (val: number) => {
+    const clamped = Math.max(85, Math.min(130, val));
+    setFontSizePercent(clamped);
   };
 
   const handleRefresh = () => {
@@ -151,7 +154,7 @@ export default function App() {
   const handleQuickWater = (petak: PetakData) => {
     setWateringTargetPetak(petak);
     setWateringDuration(15);
-    setWateringPattern('Tetes Pelan');
+    setWateringPattern('Mode Kabut (Mist / Embun)');
     setIsWateringMinimized(false);
     setIsWateringModalOpen(true);
   };
@@ -275,16 +278,9 @@ export default function App() {
 
   const countDryPetaks = petaks.filter((p) => p.moisture < 30).length;
 
-  const fontScaleClass =
-    fontScale === 'large'
-      ? 'text-[105%]'
-      : fontScale === 'xlarge'
-      ? 'text-[112%]'
-      : 'text-[100%]';
-
   return (
     <div
-      className={`min-h-screen bg-[#edf1ed] dark:bg-[#0c0e0d] flex flex-col items-center justify-start py-0 sm:py-6 selection:bg-[#c4e9c2] selection:text-[#1b5e20] ${darkMode ? 'dark' : ''} ${fontScaleClass}`}
+      className={`min-h-screen bg-[#edf1ed] dark:bg-[#0c0e0d] flex flex-col items-center justify-start py-0 sm:py-6 selection:bg-[#c4e9c2] selection:text-[#1b5e20] ${darkMode ? 'dark' : ''}`}
     >
       {/* Quick Desktop Screen Switcher (visible on desktop viewports to easily preview all 5 screens in Light Mode) */}
       <header className="hidden sm:flex items-center justify-between w-full max-w-md mb-2 px-1 text-xs text-[#5a6167] dark:text-[#9aa399]">
@@ -352,8 +348,8 @@ export default function App() {
 
       {/* Mobile Frame Container max-w-md matching the canonical mobile screens */}
       <div
-        style={{ zoom: fontScale === 'large' ? 1.08 : fontScale === 'xlarge' ? 1.16 : 1.0 }}
-        className="w-full max-w-md bg-[#f5f7f5] dark:bg-[#121413] min-h-screen sm:min-h-[844px] sm:rounded-3xl flex flex-col shadow-xl sm:shadow-2xl relative border-x sm:border border-[#e0e0e0] dark:border-[#202522] overflow-hidden"
+        style={{ zoom: fontSizePercent / 100 }}
+        className="w-full max-w-md bg-[#f5f7f5] dark:bg-[#121413] min-h-screen sm:min-h-[844px] sm:rounded-3xl flex flex-col shadow-xl sm:shadow-2xl relative border-x sm:border border-[#e0e0e0] dark:border-[#202522] overflow-hidden transition-[zoom] duration-150"
       >
         {/* Toast notification */}
         {toastMessage && (
@@ -367,8 +363,10 @@ export default function App() {
           currentTab={currentTab}
           showAllLogs={showAllLogs}
           onBackFromAllLogs={() => setShowAllLogs(false)}
-          fontScale={fontScale}
-          onToggleFontScale={handleToggleFontScale}
+          fontSizePercent={fontSizePercent}
+          onFontSizeChange={handleFontSizeChange}
+          isFontSizeOpen={isFontSizeOpen}
+          onToggleFontSize={() => setIsFontSizeOpen((prev) => !prev)}
           darkMode={darkMode}
           onToggleDarkMode={handleToggleTheme}
           onRefresh={handleRefresh}
@@ -451,6 +449,8 @@ export default function App() {
                   onOpenWhatsAppPreview={() => setWhatsAppModalOpen(true)}
                   darkMode={darkMode}
                   onToggleDarkMode={handleToggleTheme}
+                  fontSizePercent={fontSizePercent}
+                  onFontSizeChange={handleFontSizeChange}
                 />
               )}
             </>

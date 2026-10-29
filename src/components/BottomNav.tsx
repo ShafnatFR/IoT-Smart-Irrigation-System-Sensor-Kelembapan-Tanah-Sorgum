@@ -67,9 +67,6 @@ export const BottomNav: React.FC<BottomNavProps> = ({ currentTab, onSelectTab, u
             <span className="text-[11px] mt-1 tracking-tight leading-none">
               {tab.label}
             </span>
-            {isActive && (
-              <span className="absolute bottom-1 w-1 h-1 rounded-full bg-[#1b5e20] dark:bg-[#81c784]" />
-            )}
           </button>
         );
       })}

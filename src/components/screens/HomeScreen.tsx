@@ -159,10 +159,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <span className="text-[12.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
                     {item.temp}°
                   </span>
-
-                  <span className="text-[9.5px] font-semibold text-blue-600 dark:text-blue-400 mt-0.5">
-                    {item.rainChance}%
-                  </span>
                 </button>
               );
             })}

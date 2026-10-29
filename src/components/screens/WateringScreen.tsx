@@ -3,9 +3,10 @@ import {
   ChevronDown,
   LayoutGrid,
   Droplets,
-  Wind,
+  CloudFog,
+  Crosshair,
   ShowerHead,
-  Sliders,
+  RotateCw,
   Minus,
   Plus,
   Play,
@@ -29,7 +30,7 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
   onStartWatering,
 }) => {
   const currentPetak = petaks.find((p) => p.id === selectedPetakId) || petaks[1] || petaks[0];
-  const [selectedPattern, setSelectedPattern] = useState<WateringPattern>('Tetes Pelan');
+  const [selectedPattern, setSelectedPattern] = useState<WateringPattern>('Mode Kabut (Mist / Embun)');
   const [durationMinutes, setDurationMinutes] = useState<number>(15);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
 
@@ -39,32 +40,37 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
   const patterns: {
     id: WateringPattern;
     title: string;
+    subtitle: string;
     description: string;
     icon: React.ElementType;
-  } = [
+  }[] = [
     {
-      id: 'Tetes Pelan',
-      title: 'Tetes Pelan',
-      description: 'Hemat air, meresap ke akar',
-      icon: Droplets,
+      id: 'Mode Kabut (Mist / Embun)',
+      title: 'Mode Kabut',
+      subtitle: 'Mist / Embun',
+      description: 'Menghasilkan butiran air yang sangat halus seperti kabut. Cocok untuk menyiram tanaman muda, bibit, atau tanaman hias sensitif agar daunnya tidak rusak.',
+      icon: CloudFog,
     },
     {
-      id: 'Embun Halus',
-      title: 'Embun Halus',
-      description: 'Cocok untuk bibit & daun muda',
-      icon: Wind,
+      id: 'Mode Fokus / Lurus / Jet (Stream)',
+      title: 'Mode Fokus / Jet',
+      subtitle: 'Lurus / Stream',
+      description: 'Menghasilkan semprotan air yang terpusat, kuat, dan lurus. Cocok untuk menjangkau jarak yang lebih jauh, pembersihan taman, atau tanaman butuh curahan deras.',
+      icon: Crosshair,
     },
     {
-      id: 'Semprot Biasa',
-      title: 'Semprot Biasa',
-      description: 'Merata basahi seluruh petak',
+      id: 'Mode Menyebar / Melebar (Wide / Spread)',
+      title: 'Mode Menyebar',
+      subtitle: 'Wide / Spread',
+      description: 'Menghasilkan sebaran air yang lebih luas untuk membasahi area permukaan tanah atau rumpun tanaman secara menyeluruh.',
       icon: ShowerHead,
     },
     {
-      id: 'Atur Sendiri',
-      title: 'Atur Sendiri',
-      description: 'Sesuai kebutuhan khusus',
-      icon: Sliders,
+      id: 'Mode Rotasi 360 Derajat',
+      title: 'Mode Rotasi 360°',
+      subtitle: 'Sprinkler Putar',
+      description: 'Menyemprotkan air secara berputar otomatis ke segala arah untuk mencakup area halaman yang luas.',
+      icon: RotateCw,
     },
   ];
 
@@ -242,7 +248,10 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
                 <div className="text-[13px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] leading-tight">
                   {pat.title}
                 </div>
-                <div className="text-[11px] text-[#5a6167] dark:text-[#9aa399] mt-0.5 leading-snug">
+                <div className="text-[10.5px] font-semibold text-[#1b5e20] dark:text-[#81c784] mt-0.5">
+                  {pat.subtitle}
+                </div>
+                <div className="text-[10.5px] text-[#5a6167] dark:text-[#9aa399] mt-1 leading-snug">
                   {pat.description}
                 </div>
               </button>

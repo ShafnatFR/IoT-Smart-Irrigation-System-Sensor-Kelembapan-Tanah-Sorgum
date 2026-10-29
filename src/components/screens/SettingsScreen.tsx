@@ -16,6 +16,10 @@ import {
   Send,
   Sun,
   Moon,
+  Sliders,
+  PlusCircle,
+  Globe,
+  Key,
 } from 'lucide-react';
 import { PetakData, SettingsState } from '../../types';
 
@@ -24,10 +28,12 @@ interface SettingsScreenProps {
   settings: SettingsState;
   onUpdateSettings: (newSettings: Partial<SettingsState>) => void;
   onResetSettings: () => void;
-  onOpenDeviceModal: (petak?: PetakData, isPump?: boolean) => void;
+  onOpenDeviceModal: (petak?: PetakData, isPump?: boolean, isAddingNew?: boolean) => void;
   onOpenWhatsAppPreview: () => void;
   darkMode: boolean;
   onToggleDarkMode: () => void;
+  fontSizePercent: number;
+  onFontSizeChange: (val: number) => void;
 }
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
@@ -39,6 +45,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onOpenWhatsAppPreview,
   darkMode,
   onToggleDarkMode,
+  fontSizePercent,
+  onFontSizeChange,
 }) => {
   const [showPassword, setShowPassword] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
@@ -100,15 +108,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
         {/* List of hardware */}
         <div className="space-y-2">
-          {/* Sensors A, B, C */}
+          {/* Sensors A, B, C, etc. */}
           {petaks.map((petak) => (
             <button
               key={petak.id}
-              onClick={() => onOpenDeviceModal(petak, false)}
-              className="w-full bg-white dark:bg-[#1e2220] rounded-2xl p-3 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs flex items-center justify-between hover:border-[#1b5e20] transition-colors text-left"
+              onClick={() => onOpenDeviceModal(petak, false, false)}
+              className="w-full bg-white dark:bg-[#1e2220] rounded-2xl p-3 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs flex items-center justify-between hover:border-[#1b5e20] transition-colors text-left cursor-pointer group"
             >
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#f2f4f2] dark:bg-[#252a27] text-[#1b5e20] dark:text-[#81c784] flex items-center justify-center">
+                <div className="w-10 h-10 rounded-xl bg-[#f2f4f2] dark:bg-[#252a27] text-[#1b5e20] dark:text-[#81c784] flex items-center justify-center shrink-0">
                   <Radio className="w-5 h-5" />
                 </div>
                 <div>
@@ -130,19 +138,28 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       Sambungan {petak.signalStrength}
                     </span>
                   </div>
+                  <div className="flex items-center gap-1 text-[10px] text-[#1b5e20] dark:text-[#81c784] font-semibold mt-1">
+                    <Globe className="w-3 h-3" />
+                    <span className="truncate max-w-[200px]">
+                      {petak.apiEndpoint ? petak.apiEndpoint.replace('https://', '') : 'Klik untuk isi akses API'}
+                    </span>
+                  </div>
                 </div>
               </div>
-              <ChevronRight className="w-4 h-4 text-[#5a6167]" />
+              <div className="flex items-center gap-1 text-[#5a6167] group-hover:text-[#1b5e20]">
+                <span className="text-[10px] font-bold hidden sm:inline">Atur API</span>
+                <ChevronRight className="w-4 h-4" />
+              </div>
             </button>
           ))}
 
           {/* Mesin Air Kebun */}
           <button
-            onClick={() => onOpenDeviceModal(undefined, true)}
-            className="w-full bg-white dark:bg-[#1e2220] rounded-2xl p-3 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs flex items-center justify-between hover:border-[#1b5e20] transition-colors text-left"
+            onClick={() => onOpenDeviceModal(undefined, true, false)}
+            className="w-full bg-white dark:bg-[#1e2220] rounded-2xl p-3 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs flex items-center justify-between hover:border-[#1b5e20] transition-colors text-left cursor-pointer group"
           >
             <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#f2f4f2] dark:bg-[#252a27] text-[#41493e] dark:text-[#c4e9c2] flex items-center justify-center">
+              <div className="w-10 h-10 rounded-xl bg-[#f2f4f2] dark:bg-[#252a27] text-[#41493e] dark:text-[#c4e9c2] flex items-center justify-center shrink-0">
                 <Fan className="w-5 h-5 animate-[spin_10s_linear_infinite]" />
               </div>
               <div>
@@ -157,9 +174,28 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                 <div className="text-[11px] text-[#5a6167] dark:text-[#9aa399] mt-0.5">
                   Siap Mengalirkan Air
                 </div>
+                <div className="flex items-center gap-1 text-[10px] text-[#1b5e20] dark:text-[#81c784] font-semibold mt-1">
+                  <Globe className="w-3 h-3" />
+                  <span className="truncate max-w-[200px]">
+                    {settings.pumpApiEndpoint ? settings.pumpApiEndpoint.replace('https://', '') : 'Klik untuk isi API Pompa'}
+                  </span>
+                </div>
               </div>
             </div>
-            <ChevronRight className="w-4 h-4 text-[#5a6167]" />
+            <div className="flex items-center gap-1 text-[#5a6167] group-hover:text-[#1b5e20]">
+              <span className="text-[10px] font-bold hidden sm:inline">Atur API</span>
+              <ChevronRight className="w-4 h-4" />
+            </div>
+          </button>
+
+          {/* Button Tambah Alat Baru */}
+          <button
+            type="button"
+            onClick={() => onOpenDeviceModal(undefined, false, true)}
+            className="w-full py-2.5 px-3 rounded-2xl border-2 border-dashed border-[#1b5e20] dark:border-[#81c784] text-[#1b5e20] dark:text-[#81c784] hover:bg-[#e8f5e9]/70 dark:hover:bg-[#1b3d22]/30 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer shadow-2xs mt-1.5"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>+ Tambahkan Alat Baru ke Kebun</span>
           </button>
         </div>
       </div>
@@ -348,6 +384,65 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               </div>
             )}
           </div>
+        </div>
+      </div>
+
+      {/* Section 4: Ukuran Teks Aplikasi (Bisa digeser kanan & kiri) */}
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between px-1">
+          <div className="flex items-center gap-2">
+            <Sliders className="w-4 h-4 text-[#1b5e20] dark:text-[#81c784]" />
+            <h2 className="text-[14.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
+              Ukuran Teks Aplikasi
+            </h2>
+          </div>
+          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#e8f5e9] dark:bg-[#1b3d22] text-[#1b5e20] dark:text-[#81c784]">
+            {fontSizePercent}% {fontSizePercent === 100 ? '(Standar)' : fontSizePercent < 100 ? '(Kecil)' : fontSizePercent > 115 ? '(Sangat Besar)' : '(Besar)'}
+          </span>
+        </div>
+
+        <div className="bg-white dark:bg-[#1e2220] rounded-2xl p-4 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-[#5a6167] dark:text-[#9aa399]">
+              Geser slider ke kanan atau kiri:
+            </span>
+            {fontSizePercent !== 100 && (
+              <button
+                type="button"
+                onClick={() => onFontSizeChange(100)}
+                className="text-[11px] font-semibold text-[#1b5e20] dark:text-[#81c784] hover:underline flex items-center gap-1 cursor-pointer"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>Atur ke Standar</span>
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-3 pt-1">
+            <span className="text-[12px] font-bold text-[#5a6167] dark:text-[#9aa399]">A-</span>
+            <input
+              type="range"
+              min={85}
+              max={130}
+              step={5}
+              value={fontSizePercent}
+              onChange={(e) => onFontSizeChange(Number(e.target.value))}
+              aria-label="Geser untuk mengatur ukuran font aplikasi"
+              className="w-full h-2.5 bg-[#eceeec] dark:bg-[#2c332e] rounded-lg appearance-none cursor-ew-resize accent-[#1b5e20] dark:accent-[#81c784]"
+            />
+            <span className="text-[16px] font-extrabold text-[#1a1c1e] dark:text-[#eff1ef]">A+</span>
+          </div>
+
+          <div className="flex justify-between text-[11px] text-[#5a6167] dark:text-[#9aa399]">
+            <button type="button" onClick={() => onFontSizeChange(85)} className="hover:text-[#1b5e20] cursor-pointer">85% (Kecil)</button>
+            <button type="button" onClick={() => onFontSizeChange(100)} className="hover:text-[#1b5e20] cursor-pointer font-bold">100% (Normal)</button>
+            <button type="button" onClick={() => onFontSizeChange(115)} className="hover:text-[#1b5e20] cursor-pointer">115% (Besar)</button>
+            <button type="button" onClick={() => onFontSizeChange(130)} className="hover:text-[#1b5e20] cursor-pointer">130% (Ekstra)</button>
+          </div>
+
+          <p className="text-[11px] text-[#5a6167] dark:text-[#9aa399] pt-1 border-t border-[#f2f4f2] dark:border-[#2c332e]">
+            Contoh tampilan: Teks ini otomatis menyesuaikan ukuran font saat digeser ke kanan atau kiri.
+          </p>
         </div>
       </div>
 

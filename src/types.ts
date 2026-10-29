@@ -11,9 +11,19 @@ export interface PetakData {
   sensorId: string;
   hardwareModel: string;
   temperature: number;
+  apiEndpoint?: string;
+  apiToken?: string;
 }
 
-export type WateringPattern = 'Tetes Pelan' | 'Embun Halus' | 'Semprot Biasa' | 'Atur Sendiri';
+export type WateringPattern =
+  | 'Mode Kabut (Mist / Embun)'
+  | 'Mode Fokus / Lurus / Jet (Stream)'
+  | 'Mode Menyebar / Melebar (Wide / Spread)'
+  | 'Mode Rotasi 360 Derajat'
+  | 'Tetes Pelan'
+  | 'Embun Halus'
+  | 'Semprot Biasa'
+  | 'Atur Sendiri';
 
 export interface WaterLogEntry {
   id: string;
@@ -46,6 +56,8 @@ export interface SettingsState {
   tankWaterLevel: number; // e.g., 85%
   isDeviceConnected: boolean;
   lastPingMs: number;
+  pumpApiEndpoint?: string;
+  pumpApiToken?: string;
 }
 
 export type TabType = 'beranda' | 'siram' | 'riwayat' | 'pengaturan';
