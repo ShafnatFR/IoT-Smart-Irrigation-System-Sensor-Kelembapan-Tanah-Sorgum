@@ -464,8 +464,8 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         </div>
       </div>
 
-      {/* Catatan Siram Terakhir — tabel, tablet/desktop saja */}
-      <div className="hidden md:block space-y-2.5">
+      {/* Catatan Siram Terakhir — tabel */}
+      <div className="space-y-2.5">
         <div className="flex items-center justify-between px-1">
           <div className="flex items-center gap-2">
             <h3 className="text-[14.5px] md:text-base font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
