@@ -312,8 +312,8 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
       </div>
 
 
-      {/* Moisture Line Chart Card — diperlebar */}
-      <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-4 md:px-6 md:py-5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-3 md:-mx-2">
+      {/* Moisture Line Chart Card — full-bleed kanan-kiri */}
+      <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl md:rounded-3xl p-4 md:px-8 md:py-6 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-3 md:-mx-8">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-[14.5px] md:text-base font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
             Catatan Basah Tanah {isLive ? 'Live' : timeRange === '7 Hari Terakhir' ? '7 Hari' : timeRange}
