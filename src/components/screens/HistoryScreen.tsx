@@ -1,17 +1,28 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Download,
   ChevronDown,
   RefreshCw,
   AlertTriangle,
-  Info,
-  Sparkles,
   ArrowRight,
   Droplets,
   Hand,
-  Clock,
+  Radio,
 } from 'lucide-react';
 import { PetakData, WaterLogEntry, DayMoisturePoint } from '../../types';
+
+// Warna garis tiap petak — dipakai di legenda & SVG + tabel
+const PETAK_COLORS = ['#1b5e20', '#005395', '#c2410c', '#6d28d9', '#0e7490', '#b71c1c'];
+
+const petakColor = (index: number) => PETAK_COLORS[index % PETAK_COLORS.length];
+
+// Deret 7 hari tiruan per petak, dijangkar dari kelembapan live petak.
+function seriesForPetak(base: number, offset: number): number[] {
+  const shape = [8, 10, 6, 13, 2, 7, 0];
+  return shape.map((d) => Math.max(15, Math.min(55, base + d - offset)));
+}
+
+type ModeFilter = 'live' | '7 Hari Terakhir' | '30 Hari' | 'Bulan Ini';
 
 interface HistoryScreenProps {
   petaks: PetakData[];
@@ -32,44 +43,77 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   onViewAllLogs,
   onExportLogs,
 }) => {
-  const [timeRange, setTimeRange] = useState<'7 Hari Terakhir' | '30 Hari' | 'Bulan Ini'>('7 Hari Terakhir');
+  const [timeRange, setTimeRange] = useState<ModeFilter>('7 Hari Terakhir');
   const [activePointIndex, setActivePointIndex] = useState<number | null>(6);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  // liveTick memicu simulasi realtime tiap 5 detik saat mode Live aktif
+  const [liveTick, setLiveTick] = useState(0);
+  // Mode "semua petak": dropdown diganti opsi Semua Petak
+  const [viewAllPetaks, setViewAllPetaks] = useState(false);
 
   const currentPetak = petaks.find((p) => p.id === selectedPetakId) || petaks[1] || petaks[0];
   const isCurrentDry = currentPetak.moisture < 30;
 
-  // Chart coordinates mapping (SVG 320x160)
-  // X from 30 to 290, Y from 20 (50%) to 130 (20%)
+  useEffect(() => {
+    if (timeRange !== 'live') return;
+    const id = window.setInterval(() => setLiveTick((t) => t + 1), 5000);
+    return () => window.clearInterval(id);
+  }, [timeRange]);
+
+  const shownPetaks = useMemo(
+    () => (viewAllPetaks ? petaks : [currentPetak]),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [viewAllPetaks, selectedPetakId, petaks]
+  );
+
+  // day labels dari data 7 hari
+  const dayLabels = sevenDayPoints.map((p) => p.dayLabel);
+
+  const allSeries = useMemo(() => {
+    return shownPetaks.map((petak, pi) => {
+      // goyangan kecil tiap tick agar garis "hidup" di mode Live
+      const wobble =
+        timeRange === 'live' ? Math.sin(liveTick / 2 + pi) * 1.5 + Math.cos(liveTick + pi * 2) * 1 : 0;
+      const vals = seriesForPetak(petak.moisture + (timeRange === 'live' ? wobble : 0), pi * 3);
+      if (timeRange === '30 Hari') return vals.map((v) => v - 1.5);
+      if (timeRange === 'Bulan Ini') return vals.map((v) => v + 1);
+      return vals;
+    });
+  }, [shownPetaks, timeRange, liveTick]);
+
+  // Chart coordinates mapping
   const minMoisture = 20;
-  const maxMoisture = 50;
-  const chartWidth = 290;
-  const chartHeight = 120;
+  const maxMoisture = 55;
+  const chartWidth = 340;
+  const chartHeight = 130;
   const startX = 35;
   const startY = 15;
+  const svgW = 380;
+  const svgH = 185;
 
-  const getCoordinates = (point: DayMoisturePoint, index: number, total: number) => {
-    const x = startX + (index / (total - 1)) * (chartWidth - startX);
-    const clampedM = Math.max(minMoisture, Math.min(maxMoisture, point.moisture));
-    const y = startY + chartHeight - ((clampedM - minMoisture) / (maxMoisture - minMoisture)) * chartHeight;
+  const coord = (value: number, index: number, total: number) => {
+    const x = startX + (index / Math.max(1, total - 1)) * (chartWidth - startX);
+    const clamped = Math.max(minMoisture, Math.min(maxMoisture, value));
+    const y = startY + chartHeight - ((clamped - minMoisture) / (maxMoisture - minMoisture)) * chartHeight;
     return { x, y };
   };
 
-  const pointsWithCoords = sevenDayPoints.map((pt, idx) => ({
-    ...pt,
-    ...getCoordinates(pt, idx, sevenDayPoints.length),
-  }));
+  const linePathFor = (vals: number[]) =>
+    vals
+      .map((v, i) => {
+        const { x, y } = coord(v, i, vals.length);
+        return i === 0 ? `M ${x} ${y}` : `L ${x} ${y}`;
+      })
+      .join(' ');
 
-  const linePath = pointsWithCoords.reduce((acc, curr, idx) => {
-    return idx === 0 ? `M ${curr.x} ${curr.y}` : `${acc} L ${curr.x} ${curr.y}`;
-  }, '');
+  const areaPathFor = (vals: number[]) => {
+    const line = linePathFor(vals);
+    const first = coord(vals[0], 0, vals.length);
+    const last = coord(vals[vals.length - 1], vals.length - 1, vals.length);
+    return `${line} L ${last.x} ${startY + chartHeight} L ${first.x} ${startY + chartHeight} Z`;
+  };
 
-  const areaPath = `${linePath} L ${pointsWithCoords[pointsWithCoords.length - 1].x} ${
-    startY + chartHeight
-  } L ${pointsWithCoords[0].x} ${startY + chartHeight} Z`;
-
-  // 30% reference line Y position
-  const y30 = startY + chartHeight - ((30 - minMoisture) / (maxMoisture - minMoisture)) * chartHeight;
+  const isLive = timeRange === 'live';
 
   // Recent 4 entries
   const recentLogs = logs.slice(0, 4);
@@ -87,21 +131,23 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
           >
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-lg bg-[#e8f5e9] dark:bg-[#1b3d22] flex items-center justify-center text-[#1b5e20] dark:text-[#81c784] font-bold text-xs">
-                {currentPetak.name.replace('Petak ', '')}
+                {viewAllPetaks ? 'Σ' : currentPetak.name.replace('Petak ', '')}
               </div>
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-[14px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
-                    {currentPetak.name} ({currentPetak.variety})
+                    {viewAllPetaks ? 'Semua Petak' : `${currentPetak.name} (${currentPetak.variety})`}
                   </span>
-                  <span className={`px-2 py-0.2 rounded-full text-[10px] font-bold ${
-                    isCurrentDry ? 'bg-[#ffdad6] text-[#b71c1c]' : 'bg-[#e8f5e9] text-[#1b5e20]'
-                  }`}>
-                    {currentPetak.moisture}%
-                  </span>
+                  {!viewAllPetaks && (
+                    <span className={`px-2 py-0.2 rounded-full text-[10px] font-bold ${
+                      isCurrentDry ? 'bg-[#ffdad6] text-[#b71c1c]' : 'bg-[#e8f5e9] text-[#1b5e20]'
+                    }`}>
+                      {currentPetak.moisture}%
+                    </span>
+                  )}
                 </div>
                 <div className="text-[11px] text-[#5a6167] dark:text-[#9aa399]">
-                  {isCurrentDry ? 'Butuh Disiram Segera' : 'Kondisi Aman'}
+                  {viewAllPetaks ? `${petaks.length} garis per petak` : isCurrentDry ? 'Butuh Disiram Segera' : 'Kondisi Aman'}
                 </div>
               </div>
             </div>
@@ -110,15 +156,32 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
 
           {isDropdownOpen && (
             <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-[#1e2220] rounded-2xl border border-[#e0e0e0] dark:border-[#2c332e] shadow-xl z-20 overflow-hidden divide-y divide-[#f2f4f2] dark:divide-[#2c332e]">
+              <button
+                onClick={() => {
+                  setViewAllPetaks(true);
+                  setIsDropdownOpen(false);
+                }}
+                className={`w-full p-3 text-left flex items-center justify-between hover:bg-[#f5f7f5] dark:hover:bg-[#252a27] transition-colors ${
+                  viewAllPetaks ? 'bg-[#f0fdf4] dark:bg-[#1b3d22]/50' : ''
+                }`}
+              >
+                <div className="font-bold text-xs text-[#1a1c1e] dark:text-[#eff1ef]">
+                  Semua Petak
+                </div>
+                <span className="text-xs font-semibold text-[#1b5e20]">
+                  {petaks.length} garis
+                </span>
+              </button>
               {petaks.map((petak) => (
                 <button
                   key={petak.id}
                   onClick={() => {
+                    setViewAllPetaks(false);
                     onSelectPetakId(petak.id);
                     setIsDropdownOpen(false);
                   }}
                   className={`w-full p-3 text-left flex items-center justify-between hover:bg-[#f5f7f5] dark:hover:bg-[#252a27] transition-colors ${
-                    petak.id === currentPetak.id ? 'bg-[#f0fdf4] dark:bg-[#1b3d22]/50' : ''
+                    !viewAllPetaks && petak.id === currentPetak.id ? 'bg-[#f0fdf4] dark:bg-[#1b3d22]/50' : ''
                   }`}
                 >
                   <div className="font-bold text-xs text-[#1a1c1e] dark:text-[#eff1ef]">
@@ -145,19 +208,19 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
 
       {/* Segmented Filter Buttons — full width di bawah pilih petak */}
       <div className="flex bg-[#e8eae8] dark:bg-[#252a27] p-1 rounded-xl gap-1">
-        {(['7 Hari Terakhir', '30 Hari', 'Bulan Ini'] as const).map((tab) => {
+        {(['live', '7 Hari Terakhir', '30 Hari', 'Bulan Ini'] as const).map((tab) => {
           const isActive = timeRange === tab;
           return (
             <button
               key={tab}
               onClick={() => setTimeRange(tab)}
-              className={`flex-1 py-1.5 md:py-2.5 px-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
+              className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
                 isActive
                   ? 'bg-[#1b5e20] text-white shadow-xs'
                   : 'text-[#41493e] dark:text-[#9aa399] hover:text-[#1a1c1e]'
               }`}
             >
-              {tab}
+              {tab === 'live' ? '● Live' : tab}
             </button>
           );
         })}
@@ -203,36 +266,61 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         </div>
       </div>
 
-      {/* Moisture Line Chart Card */}
-      <div className="bg-white dark:bg-[#1e2220] rounded-2xl p-4 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-[14.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
-            Catatan Basah Tanah 7 Hari
+      {/* Moisture Line Chart Card — diperlebar */}
+      <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-4 md:px-6 md:py-5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-3 md:-mx-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-[14.5px] md:text-base font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
+            Catatan Basah Tanah {isLive ? 'Live' : timeRange === '7 Hari Terakhir' ? '7 Hari' : timeRange}
           </h3>
-          <span className="px-2.5 py-0.5 rounded-full bg-[#f2f4f2] dark:bg-[#2a302c] text-[#5a6167] dark:text-[#9aa399] text-[11px] font-semibold">
-            7 Hari
+          <div className="flex items-center gap-1.5">
+            {isLive && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#ffdad6] dark:bg-[#5c1d1d] text-[#b71c1c] dark:text-[#ffb4ab] text-[11px] font-bold">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#b71c1c] animate-pulse" />
+                Live
+              </span>
+            )}
+            <span className="px-2.5 py-0.5 rounded-full bg-[#f2f4f2] dark:bg-[#2a302c] text-[#5a6167] dark:text-[#9aa399] text-[11px] font-semibold hidden md:inline-flex">
+              {shownPetaks.length} garis
+            </span>
+          </div>
+        </div>
+
+        {/* Badge cuaca — desktop saja */}
+        <div className="hidden md:flex flex-wrap items-center gap-2 text-[12px]">
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-900/30 text-amber-800 dark:text-amber-200 font-bold">
+            ☀ 31°C Cerah
+          </span>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 dark:bg-sky-950/40 border border-sky-200/60 dark:border-sky-900/30 text-sky-800 dark:text-sky-200 font-semibold">
+            Peluang hujan 10%
+          </span>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 dark:bg-teal-950/40 border border-teal-200/60 dark:border-teal-900/30 text-teal-800 dark:text-teal-200 font-semibold">
+            Lengas udara 55%
+          </span>
+          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-100 dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] text-[#41493e] dark:text-[#c4e9c2] font-semibold">
+            Penguapan 4.1 mm/hari
           </span>
         </div>
 
-        {/* Chart Legends */}
+        {/* Chart Legends — warna per petak */}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[11px] text-[#5a6167] dark:text-[#9aa399]">
-          <div className="flex items-center gap-1.5">
-            <span className="w-3 h-1 bg-[#1b5e20] rounded-full inline-block" />
-            <span>Basah Tanah</span>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-[#005395] inline-block" />
-            <span>Waktu Disiram</span>
-          </div>
+          {shownPetaks.map((petak, pi) => (
+            <div key={petak.id} className="flex items-center gap-1.5">
+              <span
+                className="w-3 h-1 rounded-full inline-block"
+                style={{ backgroundColor: petakColor(pi) }}
+              />
+              <span className="font-semibold text-[#1a1c1e] dark:text-[#eff1ef]">{petak.name}</span>
+            </div>
+          ))}
           <div className="flex items-center gap-1.5">
             <span className="w-4 h-0.5 border-t border-dashed border-[#b71c1c] inline-block" />
             <span className="text-[#b71c1c] dark:text-[#f87171] font-semibold">Garis Kering (30%)</span>
           </div>
         </div>
 
-        {/* Interactive SVG Chart */}
+        {/* Interactive SVG Chart — lebar penuh */}
         <div className="relative pt-2">
-          <svg viewBox="0 0 310 170" className="w-full h-44 overflow-visible">
+          <svg viewBox={`0 0 ${svgW} ${svgH}`} className="w-full md:h-72 h-44 overflow-visible">
             <defs>
               <linearGradient id="moistureGradient" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="0%" stopColor="#1b5e20" stopOpacity="0.25" />
@@ -249,7 +337,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                   <line
                     x1="28"
                     y1={y}
-                    x2="295"
+                    x2={startX + (chartWidth - startX)}
                     y2={y}
                     stroke={isThreshold ? '#b71c1c' : '#e0e0e0'}
                     strokeDasharray={isThreshold ? '4,4' : 'none'}
@@ -270,135 +358,65 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
               );
             })}
 
-            {/* Area fill */}
-            <path d={areaPath} fill="url(#moistureGradient)" />
-
-            {/* Line connecting points */}
-            <path
-              d={linePath}
-              fill="none"
-              stroke="#1b5e20"
-              strokeWidth="2.5"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-
-            {/* Drop line for dry day (Min 28) */}
-            <line
-              x1={pointsWithCoords[6].x}
-              y1={pointsWithCoords[6].y}
-              x2={pointsWithCoords[6].x}
-              y2={startY + chartHeight}
-              stroke="#b71c1c"
-              strokeDasharray="2,2"
-              strokeWidth="1.2"
-            />
-
-            {/* Render data points */}
-            {pointsWithCoords.map((pt, idx) => {
-              const isDryPoint = pt.moisture < 30;
-              const isWatered = pt.wasWatered;
-              const isHovered = activePointIndex === idx;
-
-              return (
-                <g
-                  key={pt.dayLabel}
-                  onClick={() => setActivePointIndex(idx)}
-                  className="cursor-pointer"
-                >
-                  {/* Point Outer Glow */}
-                  {isHovered && (
-                    <circle
-                      cx={pt.x}
-                      cy={pt.y}
-                      r="7"
-                      fill={isDryPoint ? '#ffdad6' : '#c8e6c9'}
-                      opacity="0.8"
-                    />
-                  )}
-
-                  {/* Circle point */}
-                  <circle
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={isHovered ? '4.5' : '3.5'}
-                    fill={isDryPoint ? '#b71c1c' : isWatered ? '#005395' : '#1b5e20'}
-                    stroke="#ffffff"
-                    strokeWidth="1.5"
-                  />
-
-                  {/* Day label below chart */}
-                  <text
-                    x={pt.x}
-                    y={startY + chartHeight + 15}
-                    textAnchor="middle"
-                    fontSize="9.5"
-                    fill={isDryPoint ? '#b71c1c' : '#5a6167'}
-                    fontWeight={isDryPoint || isHovered ? 'bold' : '500'}
-                  >
-                    {pt.dayLabel}
-                  </text>
-                </g>
-              );
-            })}
+            {allSeries.map((vals, pi) => (
+              <g key={shownPetaks[pi].id}>
+                {pi === 0 && <path d={areaPathFor(vals)} fill="url(#moistureGradient)" />}
+                <path
+                  d={linePathFor(vals)}
+                  fill="none"
+                  stroke={petakColor(pi)}
+                  strokeWidth={pi === 0 && !viewAllPetaks ? 2.5 : 2}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  opacity={viewAllPetaks ? 0.9 : 1}
+                />
+                {vals.map((v, idx) => {
+                  const { x, y } = coord(v, idx, vals.length);
+                  const isDryPoint = v < 30;
+                  const isHovered = activePointIndex === idx && pi === 0;
+                  return (
+                    <g
+                      key={`${shownPetaks[pi].id}-${idx}`}
+                      onClick={() => setActivePointIndex(idx)}
+                      className="cursor-pointer"
+                    >
+                      {isHovered && (
+                        <circle cx={x} cy={y} r="7" fill={isDryPoint ? '#ffdad6' : '#c8e6c9'} opacity="0.8" />
+                      )}
+                      <circle
+                        cx={x}
+                        cy={y}
+                        r={isHovered ? '4.5' : '3'}
+                        fill={isDryPoint ? '#b71c1c' : petakColor(pi)}
+                        stroke="#ffffff"
+                        strokeWidth="1.5"
+                      />
+                      {pi === 0 && (
+                        <text
+                          x={x}
+                          y={startY + chartHeight + 15}
+                          textAnchor="middle"
+                          fontSize="9.5"
+                          fill={isDryPoint ? '#b71c1c' : '#5a6167'}
+                          fontWeight={isDryPoint || isHovered ? 'bold' : '500'}
+                        >
+                          {dayLabels[idx]}
+                        </text>
+                      )}
+                    </g>
+                  );
+                })}
+              </g>
+            ))}
           </svg>
-
-          {/* Active tooltip indicator banner */}
-          {activePointIndex !== null && (
-            <div className="mt-1 flex items-center justify-between p-2 rounded-xl bg-[#f5f7f5] dark:bg-[#252a27] text-xs border border-[#e0e0e0] dark:border-[#2c332e]">
-              <div>
-                <span className="font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
-                  {sevenDayPoints[activePointIndex].dayLabel} ({sevenDayPoints[activePointIndex].dateFull}):
-                </span>{' '}
-                <span className={`font-bold ${
-                  sevenDayPoints[activePointIndex].moisture < 30 ? 'text-[#b71c1c]' : 'text-[#1b5e20] dark:text-[#81c784]'
-                }`}>
-                  {sevenDayPoints[activePointIndex].moisture}%
-                </span>{' '}
-                <span className="text-[#5a6167] dark:text-[#9aa399]">
-                  {sevenDayPoints[activePointIndex].moisture < 30 ? '(Kering)' : '(Aman)'}
-                </span>
-              </div>
-              {sevenDayPoints[activePointIndex].wasWatered ? (
-                <span className="px-2 py-0.5 rounded-full bg-[#d3e4ff] text-[#003c6e] text-[10px] font-bold">
-                  Disiram
-                </span>
-              ) : (
-                <span className="text-[10px] text-[#5a6167]">Tanpa Siram</span>
-              )}
-            </div>
-          )}
-        </div>
-
-        {/* Advice banner inside card */}
-        <div className="flex items-start gap-2.5 p-3 rounded-xl bg-[#f2f4f2] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] text-xs">
-          <Info className="w-4 h-4 text-[#1b5e20] dark:text-[#81c784] shrink-0 mt-0.5" />
-          <p className="text-[#1a1c1e] dark:text-[#eff1ef] leading-relaxed">
-            <span className="font-bold">Saran {currentPetak.name}:</span> Paling bagus jika tanah selalu lembap segar (32% – 42%)
-          </p>
         </div>
       </div>
 
-      {/* Optimal Highlights Banner */}
-      <div className="bg-white dark:bg-[#1e2220] rounded-2xl p-3.5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-8 h-8 rounded-full bg-[#e8f5e9] dark:bg-[#1b3d22] flex items-center justify-center shrink-0">
-            <Sparkles className="w-4 h-4 text-[#1b5e20] dark:text-[#81c784]" />
-          </div>
-          <p className="text-xs text-[#1a1c1e] dark:text-[#eff1ef] leading-snug">
-            Alhamdulillah, <span className="font-bold text-[#1b5e20] dark:text-[#81c784]">penyiraman optimal</span> minggu ini karena disiram pas saat dibutuhkan
-          </p>
-        </div>
-        <span className="px-2.5 py-1 rounded-full bg-[#f2f4f2] dark:bg-[#2a302c] text-[#41493e] dark:text-[#c4e9c2] text-[11px] font-bold shrink-0">
-          Optimum
-        </span>
-      </div>
-
-      {/* Catatan Siram Terakhir Section */}
+      {/* Catatan Siram Terakhir — tabel */}
       <div className="space-y-2.5">
         <div className="flex items-center justify-between px-1">
           <div className="flex items-center gap-2">
-            <h3 className="text-[14.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
+            <h3 className="text-[14.5px] md:text-base font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
               Catatan Siram Terakhir
             </h3>
             <span className="px-2 py-0.5 rounded-full bg-[#f2f4f2] dark:bg-[#252a27] text-[#5a6167] dark:text-[#9aa399] text-[11px] font-semibold">
@@ -407,55 +425,82 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
           </div>
           <button
             onClick={onViewAllLogs}
-            className="text-xs font-bold text-[#1b5e20] dark:text-[#81c784] hover:underline flex items-center gap-1"
+            className="text-xs md:text-[13px] font-bold text-[#1b5e20] dark:text-[#81c784] hover:underline flex items-center gap-1 cursor-pointer"
           >
             Lihat Semua
             <ArrowRight className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        {/* 4 Items preview */}
-        <div className="space-y-2 md:space-y-0 md:grid md:grid-cols-[repeat(auto-fit,minmax(260px,1fr))] md:gap-4">
-          {recentLogs.map((log) => {
-            const isManual = log.mode === 'Siram Sendiri';
-
-            return (
-              <div
-                key={log.id}
-                className="bg-white dark:bg-[#1e2220] rounded-2xl p-3 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs flex items-center justify-between"
-              >
-                <div className="flex items-center gap-3">
-                  <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
-                    isManual
-                      ? 'bg-[#f2f4f2] dark:bg-[#252a27] text-[#5a6167]'
-                      : 'bg-[#c7ecc5] dark:bg-[#1b4322] text-[#1b5e20] dark:text-[#91d78a]'
-                  }`}>
-                    {isManual ? <Hand className="w-4 h-4" /> : <Droplets className="w-4 h-4" />}
-                  </div>
-
-                  <div>
-                    <div className="text-xs font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
-                      {log.petakName} — {log.variety}
-                    </div>
-                    <div className="text-[11px] text-[#5a6167] dark:text-[#9aa399] flex items-center gap-1.5 mt-0.5">
-                      <span>{log.shortDate}</span>
-                      <span>•</span>
-                      <span>{log.pattern} ({log.durationMinutes} menit)</span>
-                    </div>
-                  </div>
-                </div>
-
-                <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                  isManual
-                    ? 'bg-[#f2f4f2] dark:bg-[#252a27] text-[#5a6167] dark:text-[#9aa399]'
-                    : 'bg-[#e8f5e9] dark:bg-[#1b3d22] text-[#1b5e20] dark:text-[#81c784]'
-                }`}>
-                  {log.mode === 'Otomatis' ? 'Otomatis' : 'Siram Sendiri'}
-                </span>
-              </div>
-            );
-          })}
+        <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs md:text-[13px] min-w-[620px]">
+              <thead>
+                <tr className="text-[#5a6167] dark:text-[#9aa399] text-[10.5px] md:text-[11.5px] uppercase tracking-wide border-b border-[#f0f2f0] dark:border-[#2c332e]">
+                  <th className="font-bold px-4 md:px-5 py-2.5">Petak</th>
+                  <th className="font-bold px-4 md:px-5 py-2.5">Waktu</th>
+                  <th className="font-bold px-4 md:px-5 py-2.5">Pola</th>
+                  <th className="font-bold px-4 md:px-5 py-2.5 text-right">Durasi</th>
+                  <th className="font-bold px-4 md:px-5 py-2.5 text-right">Mode</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#f0f2f0] dark:divide-[#2c332e]">
+                {recentLogs.map((log) => {
+                  const isAuto = log.mode === 'Otomatis';
+                  return (
+                    <tr key={log.id} className="hover:bg-[#f8faf8] dark:hover:bg-[#1a1e1c] transition-colors">
+                      <td className="px-4 md:px-5 py-3">
+                        <div className="flex items-center gap-2.5">
+                          <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
+                            isAuto
+                              ? 'bg-[#c7ecc5] dark:bg-[#1b4322] text-[#1b5e20] dark:text-[#91d78a]'
+                              : 'bg-[#f2f4f2] dark:bg-[#252a27] text-[#5a6167]'
+                          }`}>
+                            {isAuto ? <Droplets className="w-4 h-4" /> : <Hand className="w-4 h-4" />}
+                          </div>
+                          <div>
+                            <div className="font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
+                              {log.petakName}
+                            </div>
+                            <div className="text-[11px] md:text-xs text-[#5a6167] dark:text-[#9aa399]">
+                              {log.variety}
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 md:px-5 py-3 text-[#41493e] dark:text-[#c4e9c2] whitespace-nowrap">
+                        {log.shortDate}
+                      </td>
+                      <td className="px-4 md:px-5 py-3 text-[#41493e] dark:text-[#c4e9c2]">
+                        {log.pattern} ({log.durationMinutes} menit)
+                      </td>
+                      <td className="px-4 md:px-5 py-3 text-right font-bold text-[#1a1c1e] dark:text-[#eff1ef] whitespace-nowrap">
+                        {log.durationMinutes} mnt
+                      </td>
+                      <td className="px-4 md:px-5 py-3 text-right">
+                        <span className={`inline-block px-2.5 py-1 rounded-full text-[10.5px] md:text-[11px] font-bold ${
+                          isAuto
+                            ? 'bg-[#e8f5e9] dark:bg-[#1b3d22] text-[#1b5e20] dark:text-[#81c784]'
+                            : 'bg-[#f2f4f2] dark:bg-[#252a27] text-[#5a6167] dark:text-[#9aa399]'
+                        }`}>
+                          {log.mode}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </div>
+
+        {/* Indikator live kecil */}
+        {isLive && (
+          <p className="flex items-center gap-1.5 px-1 text-[11px] md:text-xs text-[#5a6167] dark:text-[#9aa399]">
+            <Radio className="w-3.5 h-3.5 text-[#b71c1c] animate-pulse" />
+            Data diperbarui otomatis tiap 5 detik (simulasi).
+          </p>
+        )}
       </div>
     </div>
   );
