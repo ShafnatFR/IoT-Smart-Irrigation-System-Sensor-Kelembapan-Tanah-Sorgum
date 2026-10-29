@@ -126,7 +126,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4 items-stretch">
       {/* Metric Cards — kolom 2 & 3, sejajar kartu kontrol */}
         {/* Card 1: Penyiraman */}
-        <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-3.5 md:p-5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs relative text-center">
+        <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-3.5 md:p-5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs relative text-center flex flex-col justify-center">
           <div className="flex justify-center items-center gap-2">
             <span className="text-sm md:text-base font-semibold text-[#5a6167] dark:text-[#9aa399]">
               Penyiraman
@@ -144,7 +144,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         </div>
 
         {/* Card 2: Kondisi Tanah */}
-        <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-3.5 md:p-5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs relative text-center">
+        <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-3.5 md:p-5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs relative text-center flex flex-col justify-center">
           <div className="flex justify-center items-center gap-2">
             <span className="text-sm md:text-base font-semibold text-[#5a6167] dark:text-[#9aa399]">
               Kondisi Tanah
@@ -163,8 +163,8 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
       </div>
 
       {/* Kartu 1: kontrol grafik (petak + rentang + unduh) */}
-      <div className="lift col-span-2 md:col-span-1 bg-white dark:bg-[#1e2220] rounded-2xl p-3 md:p-4 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-2.5">
-      <div className="flex items-center gap-2">
+      <div className="lift col-span-2 md:col-span-1 bg-white dark:bg-[#1e2220] rounded-2xl p-3 md:p-4 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-2.5 flex flex-col justify-center">
+      <div className="flex items-center gap-2 flex-1">
         <div className="relative flex-1">
           <button
             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
