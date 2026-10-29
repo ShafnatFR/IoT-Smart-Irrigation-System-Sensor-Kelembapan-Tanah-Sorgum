@@ -447,17 +447,6 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                       onClick={() => setActivePointIndex(idx)}
                       className="cursor-pointer"
                     >
-                      {isHovered && (
-                        <circle cx={x} cy={y} r="7" fill={isDryPoint ? '#ffdad6' : '#c8e6c9'} opacity="0.8" />
-                      )}
-                      <circle
-                        cx={x}
-                        cy={y}
-                        r={isHovered ? '4.5' : '3'}
-                        fill={isDryPoint ? '#b71c1c' : petakColor(pi)}
-                        stroke="#ffffff"
-                        strokeWidth="1.5"
-                      />
                       {pi === 0 && (
                         <text
                           x={x}
