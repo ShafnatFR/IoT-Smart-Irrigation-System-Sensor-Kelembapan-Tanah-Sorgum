@@ -7,7 +7,20 @@ import {
   Hand,
   Share2,
 } from 'lucide-react';
-import { WaterLogEntry } from '../../types';
+import { WaterLogEntry, WateringPattern } from '../../types';
+
+// Label ringkas agar tabel tidak penuh teks
+const SHORT_PATTERN: Record<string, string> = {
+  'Mode Kabut (Mist / Embun)': 'Kabut',
+  'Mode Menyebar / Melebar (Wide / Spread)': 'Menyebar',
+  'Mode Rotasi 360 Derajat': 'Rotasi 360°',
+  'Mode Fokus / Lurus / Jet (Stream)': 'Fokus / Jet',
+};
+
+const shortPattern = (p: WateringPattern | string) => SHORT_PATTERN[p] ?? p;
+const shortTime = (t: string) => t.replace(/^Pukul\s+/, '');
+const shortDateGroup = (d: string) =>
+  d.replace(' — ', ' • ').replace('Kemarin — ', 'Kemarin • ').replace(/ \d{4}$/, '');
 
 interface AllLogsScreenProps {
   logs: WaterLogEntry[];
@@ -179,10 +192,10 @@ export const AllLogsScreen: React.FC<AllLogsScreenProps> = ({
                         {li === 0 ? (
                           <div>
                             <div className="font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
-                              {dateGroup}
+                              {shortDateGroup(dateGroup)}
                             </div>
                             <div className="text-[11px] text-[#5a6167] dark:text-[#9aa399]">
-                              {items.length} kali siram
+                              {items.length}× siram
                             </div>
                           </div>
                         ) : (
@@ -191,17 +204,14 @@ export const AllLogsScreen: React.FC<AllLogsScreenProps> = ({
                       </td>
                       <td className="px-4 md:px-5 py-3">
                         <div className="font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
-                          {log.petakName}
-                        </div>
-                        <div className="text-[11px] md:text-xs text-[#5a6167] dark:text-[#9aa399]">
-                          {log.variety}
+                          {log.petakName.replace('Petak ', '')}
                         </div>
                       </td>
                       <td className="px-4 md:px-5 py-3 text-[#41493e] dark:text-[#c4e9c2] whitespace-nowrap">
-                        {log.timeStr}
+                        {shortTime(log.timeStr)}
                       </td>
                       <td className="px-4 md:px-5 py-3 text-[#41493e] dark:text-[#c4e9c2]">
-                        {log.pattern}
+                        {shortPattern(log.pattern)}
                       </td>
                       <td className="px-4 md:px-5 py-3 text-right font-bold text-[#1a1c1e] dark:text-[#eff1ef] whitespace-nowrap">
                         {log.durationMinutes} mnt
