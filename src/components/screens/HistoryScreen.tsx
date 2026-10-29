@@ -73,11 +73,9 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     [viewAllPetaks, selectedPetakId, petaks]
   );
 
-  // label 30 hari: H-29 ... Hari ini
+  // label 30 hari: angka 1 ... 30
   const N = 30;
-  const dayLabels = Array.from({ length: N }, (_, i) =>
-    i === N - 1 ? 'Hari ini' : i === N - 4 ? 'H-3' : `H-${N - 1 - i}`
-  );
+  const dayLabels = Array.from({ length: N }, (_, i) => `${i + 1}`);
 
   const allSeries = useMemo(() => {
     return shownPetaks.map((petak, pi) => {
