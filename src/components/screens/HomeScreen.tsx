@@ -96,8 +96,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           </div>
         </div>
 
-        {/* Agritech Field Telemetry Metrics row */}
-        <div className="grid grid-cols-3 gap-2 py-2 px-3 rounded-xl bg-[#f8faf8] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] text-xs">
+        {/* Agritech Field Telemetry Metrics row — tablet/desktop saja */}
+        <div className="hidden md:grid grid-cols-3 gap-2 py-2 px-3 rounded-xl bg-[#f8faf8] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] text-xs">
           <div className="flex flex-col">
             <span className="text-[10.5px] text-[#5a6167] dark:text-[#9aa399] flex items-center gap-1">
               <Droplets className="w-3 h-3 text-blue-500" /> Lengas Udara
