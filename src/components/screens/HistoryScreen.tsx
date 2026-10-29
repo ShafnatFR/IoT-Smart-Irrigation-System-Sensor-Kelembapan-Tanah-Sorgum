@@ -76,7 +76,9 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
 
   return (
     <div className="space-y-4 md:space-y-6 pb-20 md:pb-6 pt-1 md:pt-2">
-      {/* Top Petak Selector & Export Button */}
+      {/* Top Petak Selector & Export Button + Metrics */}
+      <div className="md:grid md:grid-cols-[1fr_auto] md:gap-4 md:items-start space-y-4 md:space-y-0">
+        <div className="space-y-4">
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <button
@@ -161,9 +163,10 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
           );
         })}
       </div>
+      </div>
 
       {/* 2 Metric Cards Side-by-Side */}
-      <div className="grid grid-cols-2 md:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3 md:gap-4">
+      <div className="grid grid-cols-2 md:flex md:flex-col gap-3 md:gap-4 md:w-56 lg:w-64">
         {/* Card 1: Penyiraman */}
         <div className="bg-white dark:bg-[#1e2220] rounded-2xl p-3.5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs relative">
           <div className="flex justify-between items-start">
@@ -199,6 +202,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
             </div>
           </div>
         </div>
+      </div>
       </div>
 
       {/* Moisture Line Chart Card */}

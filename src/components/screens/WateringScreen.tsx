@@ -85,10 +85,15 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
   return (
     <div className="space-y-4 pb-20 md:pb-6 pt-1 md:pt-2">
       {/* Top Section Header */}
-      <div className="flex items-center justify-between px-1">
-        <label htmlFor="petak-dropdown-btn" className="text-xs font-semibold text-[#5a6167] dark:text-[#9aa399]">
-          Pilih Petak Kebun
-        </label>
+      <div className="flex items-center justify-between px-1 md:pt-2">
+        <div>
+          <label htmlFor="petak-dropdown-btn" className="text-xs md:text-sm font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
+            Siram & Jadwal Penyiraman
+          </label>
+          <p className="hidden md:block text-[12px] text-[#5a6167] dark:text-[#9aa399] mt-0.5">
+            Pilih petak, pola semprot, dan durasi
+          </p>
+        </div>
         {hasDryPetak && (
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#ffdad6] dark:bg-[#5c1d1d] text-[#b71c1c] dark:text-[#ffb4ab] text-[11px] font-semibold">
             <span className="w-2 h-2 rounded-full bg-[#b71c1c] dark:bg-[#ef4444] animate-ping" />
@@ -97,6 +102,8 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
         )}
       </div>
 
+      <div className="md:grid md:grid-cols-2 md:gap-4 md:items-start space-y-4 md:space-y-0">
+        <div className="space-y-4">
       {/* Petak Selector Card */}
       <div className="relative">
         <button
@@ -204,6 +211,8 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
       </div>
 
       {/* Pola Siram Tanaman (2x2 Grid) */}
+      </div>
+      <div className="space-y-4">
       <div className="space-y-2">
         <div className="flex items-center justify-between px-1">
           <h3 className="text-[14px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
@@ -313,11 +322,14 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
           </div>
         </div>
       </div>
+      </div>
+
+      </div>
 
       {/* Primary Action Button */}
       <button
         onClick={() => onStartWatering(currentPetak, durationMinutes, selectedPattern)}
-        className="w-full h-14 rounded-xl bg-[#1b5e20] hover:bg-[#102f15] active:scale-[0.99] text-white font-bold text-[15px] flex items-center justify-center gap-2 shadow-sm transition-all"
+        className="w-full h-14 md:h-16 rounded-xl bg-gradient-to-r from-[#1b5e20] to-[#2e7d32] hover:from-[#102f15] hover:to-[#1b5e20] active:scale-[0.99] text-white font-bold text-[15px] md:text-base flex items-center justify-center gap-2 shadow-md shadow-green-900/25 transition-all"
       >
         <Play className="w-4 h-4 fill-white text-white" />
         <span>Mulai Siram {currentPetak.name} ({durationMinutes} Menit)</span>

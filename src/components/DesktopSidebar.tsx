@@ -5,6 +5,7 @@ import {
   Home,
   Moon,
   Settings,
+  Sprout,
   Sun,
   TrendingUp,
 } from 'lucide-react';
@@ -16,6 +17,7 @@ interface DesktopSidebarProps {
   onSelectTab: (tab: TabType) => void;
   onShowAllLogs: () => void;
   urgentCount?: number;
+  totalPetaks?: number;
   darkMode: boolean;
   onToggleDarkMode: () => void;
 }
@@ -26,29 +28,46 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
   onSelectTab,
   onShowAllLogs,
   urgentCount = 0,
+  totalPetaks = 3,
   darkMode,
   onToggleDarkMode,
 }) => {
+  const allOk = urgentCount === 0;
+
   const itemClass = (active: boolean) =>
-    `w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13.5px] font-bold transition-all cursor-pointer ${
+    `group relative w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13.5px] font-bold transition-all cursor-pointer ${
       active
-        ? 'bg-[#1b5e20] text-white shadow-xs'
+        ? 'bg-gradient-to-r from-[#1b5e20] to-[#2e7d32] text-white shadow-md shadow-green-900/25'
         : 'text-[#41493e] dark:text-[#c4e9c2] hover:bg-[#edf1ed] dark:hover:bg-[#1e2220]'
     }`;
 
   return (
     <aside
       aria-label="Navigasi Tablet dan Desktop"
-      className="hidden md:flex w-56 lg:w-64 shrink-0 flex-col gap-1 border-r border-[#e0e0e0] dark:border-[#202522] bg-white/70 dark:bg-[#121413]/70 p-4 lg:p-5 md:sticky md:top-0 md:h-screen"
+      className="hidden md:flex w-60 lg:w-72 shrink-0 flex-col gap-1 border-r border-[#e0e0e0] dark:border-[#202522] bg-white md:dark:bg-[#161816] p-4 lg:p-5 md:sticky md:top-0 md:h-screen"
     >
-      <div className="px-1.5 pb-3">
-        <p className="text-[15px] font-extrabold text-[#1a1c1e] dark:text-[#eff1ef] leading-tight">
-          Kebun Sorgum
-        </p>
-        <p className="text-[11px] text-[#5a6167] dark:text-[#9aa399] mt-0.5">
-          Panel tablet & desktop
-        </p>
+      {/* Brand */}
+      <div className="flex items-center gap-3 px-1.5 pb-4">
+        <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-[#1b5e20] to-[#43a047] flex items-center justify-center text-white shadow-md shadow-green-900/25 shrink-0">
+          <Sprout className="w-6 h-6" />
+        </div>
+        <div className="min-w-0">
+          <p className="text-[15px] font-extrabold text-[#1a1c1e] dark:text-[#eff1ef] leading-tight truncate">
+            Kebun Sorgum
+          </p>
+          <p className="text-[11px] text-[#5a6167] dark:text-[#9aa399] mt-0.5 flex items-center gap-1.5">
+            <span className="relative flex w-1.5 h-1.5">
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75" />
+              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-600" />
+            </span>
+            {allOk ? 'Semua sensor live' : `${urgentCount} petak perlu air`}
+          </p>
+        </div>
       </div>
+
+      <p className="px-2 text-[10.5px] font-extrabold tracking-[0.12em] text-[#8c938b] dark:text-[#6b7470] uppercase">
+        Menu Utama
+      </p>
 
       <button
         onClick={() => onSelectTab('beranda')}
@@ -65,7 +84,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
         <Droplets className="w-5 h-5 shrink-0" />
         <span className="flex-1 text-left">Siram & Jadwal</span>
         {urgentCount > 0 && (
-          <span className="min-w-5 h-5 px-1 rounded-full bg-[#b71c1c] text-white text-[10.5px] font-extrabold flex items-center justify-center">
+          <span className="min-w-5 h-5 px-1.5 rounded-full bg-[#ff5252] text-white text-[10.5px] font-extrabold flex items-center justify-center shadow-sm">
             {urgentCount}
           </span>
         )}
@@ -92,7 +111,19 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
         <span>Pengaturan</span>
       </button>
 
-      <div className="mt-auto pt-4">
+      <div className="mt-auto pt-4 space-y-3">
+        {/* Status ringkas */}
+        <div className="rounded-2xl p-3.5 bg-[#f0f7f0] dark:bg-[#1a231c] border border-[#d9e8d9] dark:border-[#27442a]">
+          <p className="text-[11px] font-bold text-[#1b5e20] dark:text-[#81c784]">
+            {totalPetaks} Petak Terpantau
+          </p>
+          <p className="text-[11px] text-[#5a6167] dark:text-[#9aa399] mt-0.5 leading-snug">
+            {allOk
+              ? 'Kelembapan tanah semua petak aman.'
+              : `${urgentCount} petak di bawah batas kering.`}
+          </p>
+        </div>
+
         <button
           onClick={onToggleDarkMode}
           aria-label={darkMode ? 'Beralih ke Mode Terang' : 'Beralih ke Mode Gelap'}

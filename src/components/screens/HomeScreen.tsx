@@ -62,7 +62,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   return (
     <div className="space-y-4 md:space-y-6 pb-20 md:pb-6 pt-1 md:pt-2">
       {/* Detailed Weather Card with Hourly Forecast */}
-      <div className="bg-white dark:bg-[#1e2220] rounded-2xl p-4 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-3.5">
+      <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-4 md:p-6 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-3.5 md:space-y-5">
         {/* Weather Main Header */}
         <div>
           <div className="flex items-center justify-between text-xs text-[#5a6167] dark:text-[#9aa399] mb-1.5">
@@ -167,10 +167,15 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       </div>
 
       {/* Section Header: Status Zona */}
-      <div className="flex items-center justify-between px-1">
-        <h2 className="text-[17px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] tracking-normal">
-          Status Zona
-        </h2>
+      <div className="flex items-center justify-between px-1 md:pt-2">
+        <div>
+          <h2 className="text-[17px] md:text-xl font-bold text-[#1a1c1e] dark:text-[#eff1ef] tracking-normal">
+            Status Zona
+          </h2>
+          <p className="hidden md:block text-[12.5px] text-[#5a6167] dark:text-[#9aa399] mt-0.5">
+            Pantau kelembapan tiap petak secara live
+          </p>
+        </div>
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#c7ecc5] dark:bg-[#1b4322] text-[#022109] dark:text-[#91d78a] text-[11px] font-semibold">
           <span className="w-2 h-2 rounded-full bg-[#1b5e20] dark:bg-[#81c784] animate-pulse" />
           <span>3 Petak Terpantau</span>
@@ -187,7 +192,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             return (
               <div
                 key={petak.id}
-                className="bg-white dark:bg-[#1e2220] rounded-2xl p-4 border-2 border-[#b71c1c] dark:border-[#ef4444] shadow-xs space-y-3 transition-all"
+                className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-4 md:p-5 border-2 border-[#b71c1c] dark:border-[#ef4444] shadow-xs space-y-3 transition-all"
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -243,7 +248,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <div
               key={petak.id}
               onClick={() => onSelectPetakToWater(petak.id)}
-              className="bg-white dark:bg-[#1e2220] rounded-2xl p-4 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-2.5 transition-all hover:border-[#a5d6a7] cursor-pointer"
+              className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-4 md:p-5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-2.5 transition-all hover:border-[#a5d6a7] cursor-pointer"
             >
               <div className="flex items-start justify-between gap-2">
                 <div>

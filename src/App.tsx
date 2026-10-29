@@ -365,6 +365,7 @@ export default function App() {
             setShowAllLogs(true);
           }}
           urgentCount={countDryPetaks}
+          totalPetaks={petaks.length}
           darkMode={darkMode}
           onToggleDarkMode={handleToggleTheme}
         />
@@ -412,7 +413,8 @@ export default function App() {
         )}
 
         {/* Main Body */}
-        <main className="flex-1 px-4 md:px-6 lg:px-8 py-2 md:py-4 overflow-y-auto">
+        <main className="flex-1 px-4 md:px-8 py-2 md:py-6 overflow-y-auto md:bg-[#e9efe9] md:dark:bg-[#0e100f]">
+          <div className="mx-auto w-full max-w-[1180px]">
           {showAllLogs ? (
             <AllLogsScreen
               logs={logs}
@@ -474,6 +476,7 @@ export default function App() {
               )}
             </>
           )}
+          </div>
         </main>
 
         {/* Docked Bottom Navigation */}

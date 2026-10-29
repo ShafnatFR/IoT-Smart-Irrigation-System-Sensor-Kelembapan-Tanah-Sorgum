@@ -58,7 +58,7 @@ export const Header: React.FC<HeaderProps> = ({
     if (showAllLogs) {
       return (
         <div>
-          <h1 className="text-[17px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] leading-tight">
+          <h1 className="text-[17px] md:text-lg font-bold text-[#1a1c1e] dark:text-[#eff1ef] leading-tight">
             Semua Catatan Siram
           </h1>
           <p className="text-[11px] text-[#5a6167] dark:text-[#9aa399] leading-tight">
@@ -71,25 +71,25 @@ export const Header: React.FC<HeaderProps> = ({
     switch (currentTab) {
       case 'beranda':
         return (
-          <h1 className="text-[19px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] tracking-normal">
+          <h1 className="text-[19px] md:text-[22px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] tracking-normal">
             Kebun Saya
           </h1>
         );
       case 'siram':
         return (
-          <h1 className="text-[19px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] tracking-normal">
+          <h1 className="text-[19px] md:text-[22px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] tracking-normal">
             Siram & Jadwal
           </h1>
         );
       case 'riwayat':
         return (
-          <h1 className="text-[19px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] tracking-normal">
+          <h1 className="text-[19px] md:text-[22px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] tracking-normal">
             Catatan Siram Keb...
           </h1>
         );
       case 'pengaturan':
         return (
-          <h1 className="text-[19px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] tracking-normal">
+          <h1 className="text-[19px] md:text-[22px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] tracking-normal">
             Pengaturan Kebun
           </h1>
         );
@@ -98,7 +98,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <div className="sticky top-0 z-30 flex flex-col transition-colors">
-      <header className="bg-white/95 dark:bg-[#191c1b]/95 backdrop-blur-md border-b border-[#e0e0e0] dark:border-[#2c332e] px-4 py-3 flex items-center justify-between transition-colors">
+      <header className="bg-white/95 dark:bg-[#191c1b]/95 backdrop-blur-md border-b border-[#e0e0e0] dark:border-[#2c332e] px-4 md:px-6 py-3 md:py-4 flex items-center justify-between transition-colors">
         <div className="flex items-center gap-3">
           {getHeaderIcon()}
           {getTitle()}
