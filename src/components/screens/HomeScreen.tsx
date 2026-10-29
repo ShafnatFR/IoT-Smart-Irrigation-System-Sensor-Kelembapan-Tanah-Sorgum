@@ -69,11 +69,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-4 md:p-6 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-3.5 md:space-y-5">
         {/* Weather Main Header */}
         <div>
-          <div className="flex items-center justify-between text-xs text-[#5a6167] dark:text-[#9aa399] mb-1.5">
-            <span className="font-semibold flex items-center gap-1.5">
-              <span>Cuaca Kebun Hari Ini</span>
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            </span>
+          <div className="flex items-center justify-end text-xs text-[#5a6167] dark:text-[#9aa399] mb-1.5">
             <span className="font-extrabold text-[#1a1c1e] dark:text-[#eff1ef] text-base">
               {activeHourly.temp}°C
             </span>
@@ -88,9 +84,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <h2 className="text-[14.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] leading-tight">
                   {activeHourly.condition}, Belum Ada Hujan
                 </h2>
-                <p className="text-[12px] text-[#5a6167] dark:text-[#9aa399] mt-0.5">
-                  Peluang hujan {activeHourly.rainChance}% • Kelembapan udara {activeHourly.humidity}%
-                </p>
               </div>
             </div>
           </div>
