@@ -1,0 +1,294 @@
+import React, { useState } from 'react';
+import {
+  Sun,
+  CloudSun,
+  CloudRain,
+  Check,
+  AlertCircle,
+  Droplets,
+  Wind,
+  Gauge,
+  ChevronRight,
+} from 'lucide-react';
+import { PetakData } from '../../types';
+
+interface HomeScreenProps {
+  petaks: PetakData[];
+  onQuickWater: (petak: PetakData) => void;
+  onSelectPetakToWater: (petakId: string) => void;
+  onOpenDeviceModal: (petak?: PetakData, isPump?: boolean) => void;
+}
+
+interface HourlyForecast {
+  time: string;
+  temp: number;
+  condition: string;
+  icon: 'sun' | 'cloud-sun' | 'cloud-rain';
+  rainChance: number;
+  humidity: number;
+}
+
+const HOURLY_DATA: HourlyForecast[] = [
+  { time: 'Sekarang', temp: 31, condition: 'Cerah', icon: 'sun', rainChance: 10, humidity: 55 },
+  { time: '13:00', temp: 33, condition: 'Panas Terik', icon: 'sun', rainChance: 5, humidity: 48 },
+  { time: '14:00', temp: 33, condition: 'Panas', icon: 'sun', rainChance: 10, humidity: 50 },
+  { time: '15:00', temp: 32, condition: 'Cerah Berawan', icon: 'cloud-sun', rainChance: 15, humidity: 54 },
+  { time: '16:00', temp: 30, condition: 'Berawan', icon: 'cloud-sun', rainChance: 25, humidity: 60 },
+  { time: '17:00', temp: 28, condition: 'Cerah Sore', icon: 'cloud-sun', rainChance: 20, humidity: 65 },
+  { time: '18:00', temp: 26, condition: 'Sejuk', icon: 'cloud-sun', rainChance: 15, humidity: 72 },
+  { time: '19:00', temp: 25, condition: 'Malam Cerah', icon: 'sun', rainChance: 10, humidity: 75 },
+];
+
+export const HomeScreen: React.FC<HomeScreenProps> = ({
+  petaks,
+  onQuickWater,
+  onSelectPetakToWater,
+}) => {
+  const [selectedHour, setSelectedHour] = useState<number>(0);
+
+  const activeHourly = HOURLY_DATA[selectedHour];
+
+  const renderWeatherIcon = (icon: 'sun' | 'cloud-sun' | 'cloud-rain', sizeClass = 'w-5 h-5') => {
+    switch (icon) {
+      case 'cloud-sun':
+        return <CloudSun className={`${sizeClass} text-amber-500`} />;
+      case 'cloud-rain':
+        return <CloudRain className={`${sizeClass} text-blue-500`} />;
+      default:
+        return <Sun className={`${sizeClass} text-amber-500 animate-[spin_20s_linear_infinite]`} />;
+    }
+  };
+
+  return (
+    <div className="space-y-4 pb-20 pt-1">
+      {/* Detailed Weather Card with Hourly Forecast */}
+      <div className="bg-white dark:bg-[#1e2220] rounded-2xl p-4 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-3.5">
+        {/* Weather Main Header */}
+        <div>
+          <div className="flex items-center justify-between text-xs text-[#5a6167] dark:text-[#9aa399] mb-1.5">
+            <span className="font-semibold flex items-center gap-1.5">
+              <span>Cuaca Kebun Hari Ini</span>
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
+            </span>
+            <span className="font-extrabold text-[#1a1c1e] dark:text-[#eff1ef] text-base">
+              {activeHourly.temp}°C
+            </span>
+          </div>
+
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 rounded-2xl bg-amber-50 dark:bg-amber-950/40 flex items-center justify-center shrink-0 border border-amber-200/50 dark:border-amber-900/30">
+                {renderWeatherIcon(activeHourly.icon, 'w-6 h-6')}
+              </div>
+              <div>
+                <h2 className="text-[14.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] leading-tight">
+                  {activeHourly.condition}, Belum Ada Hujan
+                </h2>
+                <p className="text-[12px] text-[#5a6167] dark:text-[#9aa399] mt-0.5">
+                  Peluang hujan {activeHourly.rainChance}% • Kelembapan udara {activeHourly.humidity}%
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Agritech Field Telemetry Metrics row */}
+        <div className="grid grid-cols-3 gap-2 py-2 px-3 rounded-xl bg-[#f8faf8] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] text-xs">
+          <div className="flex flex-col">
+            <span className="text-[10.5px] text-[#5a6167] dark:text-[#9aa399] flex items-center gap-1">
+              <Droplets className="w-3 h-3 text-blue-500" /> Lengas Udara
+            </span>
+            <span className="font-bold text-[#1a1c1e] dark:text-[#eff1ef] mt-0.5">
+              {activeHourly.humidity}% RH
+            </span>
+          </div>
+
+          <div className="flex flex-col border-x border-[#e0e0e0] dark:border-[#2c332e] px-2">
+            <span className="text-[10.5px] text-[#5a6167] dark:text-[#9aa399] flex items-center gap-1">
+              <Wind className="w-3 h-3 text-teal-600" /> Angin
+            </span>
+            <span className="font-bold text-[#1a1c1e] dark:text-[#eff1ef] mt-0.5">
+              9 km/j (Timur)
+            </span>
+          </div>
+
+          <div className="flex flex-col pl-1">
+            <span className="text-[10.5px] text-[#5a6167] dark:text-[#9aa399] flex items-center gap-1">
+              <Gauge className="w-3 h-3 text-amber-600" /> Penguapan
+            </span>
+            <span className="font-bold text-[#1a1c1e] dark:text-[#eff1ef] mt-0.5">
+              4.1 mm/hari
+            </span>
+          </div>
+        </div>
+
+        {/* Hourly Forecast Strip */}
+        <div>
+          <div className="flex items-center justify-between mb-2">
+            <span className="text-[11.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
+              Prediksi Cuaca Per Jam
+            </span>
+            <span className="text-[10.5px] text-[#5a6167] dark:text-[#9aa399]">
+              Geser untuk melihat ➔
+            </span>
+          </div>
+
+          <div className="flex gap-2 overflow-x-auto pb-1 scrollbar-none -mx-1 px-1">
+            {HOURLY_DATA.map((item, idx) => {
+              const isSelected = selectedHour === idx;
+              return (
+                <button
+                  key={item.time}
+                  onClick={() => setSelectedHour(idx)}
+                  className={`flex flex-col items-center justify-between p-2 min-w-[62px] rounded-xl border text-center transition-all ${
+                    isSelected
+                      ? 'bg-[#e8f5e9] dark:bg-[#1b3d22] border-[#1b5e20] dark:border-[#81c784] shadow-xs'
+                      : 'bg-[#f8faf8] dark:bg-[#252a27] border-[#e0e0e0] dark:border-[#2c332e] hover:border-[#a5d6a7]'
+                  }`}
+                >
+                  <span className={`text-[10.5px] font-semibold ${
+                    isSelected ? 'text-[#1b5e20] dark:text-[#81c784]' : 'text-[#5a6167] dark:text-[#9aa399]'
+                  }`}>
+                    {item.time}
+                  </span>
+
+                  <div className="my-1.5">
+                    {renderWeatherIcon(item.icon, 'w-5 h-5')}
+                  </div>
+
+                  <span className="text-[12.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
+                    {item.temp}°
+                  </span>
+
+                  <span className="text-[9.5px] font-semibold text-blue-600 dark:text-blue-400 mt-0.5">
+                    {item.rainChance}%
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Section Header: Status Zona */}
+      <div className="flex items-center justify-between px-1">
+        <h2 className="text-[17px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] tracking-normal">
+          Status Zona
+        </h2>
+        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#c7ecc5] dark:bg-[#1b4322] text-[#022109] dark:text-[#91d78a] text-[11px] font-semibold">
+          <span className="w-2 h-2 rounded-full bg-[#1b5e20] dark:bg-[#81c784] animate-pulse" />
+          <span>3 Petak Terpantau</span>
+        </div>
+      </div>
+
+      {/* Zone Cards */}
+      <div className="space-y-3.5">
+        {petaks.map((petak) => {
+          const isDry = petak.moisture < 30;
+
+          if (isDry) {
+            // Critical dry card with red border and red button
+            return (
+              <div
+                key={petak.id}
+                className="bg-white dark:bg-[#1e2220] rounded-2xl p-4 border-2 border-[#b71c1c] dark:border-[#ef4444] shadow-xs space-y-3 transition-all"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-[15px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] leading-snug">
+                      {petak.name} ({petak.variety})
+                    </h3>
+                    <p className="text-[12px] font-medium text-[#b71c1c] dark:text-[#f87171]">
+                      {petak.rows} • Perlu Disiram
+                    </p>
+                  </div>
+
+                  {/* Red badge */}
+                  <div className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#b71c1c] text-white text-[11px] font-bold shadow-xs">
+                    <AlertCircle className="w-3.5 h-3.5 stroke-[2.5]" />
+                    <span>Tanah Haus / Kering</span>
+                  </div>
+                </div>
+
+                {/* Big moisture metric */}
+                <div className="flex items-baseline gap-2 pt-1">
+                  <span className="text-[34px] font-extrabold text-[#b71c1c] dark:text-[#ef4444] tracking-tight leading-none">
+                    {petak.moisture}%
+                  </span>
+                  <span className="text-[12px] font-medium text-[#b71c1c] dark:text-[#fca5a5] leading-tight">
+                    Kurang air (Tanah mulai kering)
+                  </span>
+                </div>
+
+                {/* Progress bar */}
+                <div className="w-full bg-[#f2f4f2] dark:bg-[#2c332e] rounded-full h-2 overflow-hidden">
+                  <div
+                    className="bg-[#b71c1c] h-2 rounded-full transition-all duration-500"
+                    style={{ width: `${Math.min(100, petak.moisture)}%` }}
+                  />
+                </div>
+
+                {/* Primary Danger Action Button */}
+                <button
+                  onClick={() => onQuickWater(petak)}
+                  className="w-full h-12 rounded-xl bg-[#b71c1c] hover:bg-[#8e1515] active:scale-[0.99] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+                >
+                  <Droplets className="w-4 h-4 fill-white text-white" />
+                  <span>Siram Petak Ini Sekarang</span>
+                </button>
+              </div>
+            );
+          }
+
+          // Normal healthy cards
+          const isFresh = petak.moisture > 40;
+
+          return (
+            <div
+              key={petak.id}
+              onClick={() => onSelectPetakToWater(petak.id)}
+              className="bg-white dark:bg-[#1e2220] rounded-2xl p-4 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-2.5 transition-all hover:border-[#a5d6a7] cursor-pointer"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h3 className="text-[15px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] leading-snug">
+                    {petak.name} ({petak.variety})
+                  </h3>
+                  <p className="text-[12px] text-[#5a6167] dark:text-[#9aa399]">
+                    {petak.rows}
+                  </p>
+                </div>
+
+                {/* Green badge */}
+                <div className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#e8f5e9] dark:bg-[#1b3d22] text-[#1b5e20] dark:text-[#81c784] text-[11px] font-semibold">
+                  <Check className="w-3.5 h-3.5 stroke-[2.5]" />
+                  <span>{isFresh ? 'Tanah Masih Segar' : 'Tanah Basah Segar'}</span>
+                </div>
+              </div>
+
+              {/* Moisture metric */}
+              <div className="flex items-baseline gap-2 pt-0.5">
+                <span className="text-[34px] font-extrabold text-[#1b5e20] dark:text-[#81c784] tracking-tight leading-none">
+                  {petak.moisture}%
+                </span>
+                <span className="text-[12px] text-[#5a6167] dark:text-[#9aa399] leading-tight">
+                  {isFresh
+                    ? 'Kondisi: Segar, belum perlu disiram'
+                    : 'Kondisi: Aman & Cukup Air'}
+                </span>
+              </div>
+
+              {/* Progress bar */}
+              <div className="w-full bg-[#f2f4f2] dark:bg-[#2c332e] rounded-full h-2 overflow-hidden">
+                <div
+                  className="bg-[#1b5e20] h-2 rounded-full transition-all duration-500"
+                  style={{ width: `${Math.min(100, petak.moisture)}%` }}
+                />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+};

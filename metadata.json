@@ -1,0 +1,6 @@
+{
+  "name": "Sorghum Field Telemetry",
+  "description": "Aplikasi telemetri dan sistem cerdas penyiraman kebun sorgum berbasis IoT dengan monitoring kelembapan tanah, jadwal otomatis, grafik riwayat, dan notifikasi WhatsApp.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

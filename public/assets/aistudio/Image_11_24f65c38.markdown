@@ -1,0 +1,207 @@
+---
+name: Sorghum Field Telemetry
+colors:
+  surface: '#FFFFFF'
+  surface-dim: '#d8dad9'
+  surface-bright: '#f8faf8'
+  surface-container-lowest: '#ffffff'
+  surface-container-low: '#f2f4f2'
+  surface-container: '#eceeec'
+  surface-container-high: '#e6e9e7'
+  surface-container-highest: '#e1e3e1'
+  on-surface: '#191c1b'
+  on-surface-variant: '#41493e'
+  inverse-surface: '#2e3130'
+  inverse-on-surface: '#eff1ef'
+  outline: '#717a6d'
+  outline-variant: '#c0c9bb'
+  surface-tint: '#2a6b2c'
+  primary: '#00450d'
+  on-primary: '#ffffff'
+  primary-container: '#1b5e20'
+  on-primary-container: '#90d689'
+  inverse-primary: '#91d78a'
+  secondary: '#466647'
+  on-secondary: '#ffffff'
+  secondary-container: '#c4e9c2'
+  on-secondary-container: '#4a6a4b'
+  tertiary: '#003c6e'
+  on-tertiary: '#ffffff'
+  tertiary-container: '#005395'
+  on-tertiary-container: '#a0c8ff'
+  error: '#ba1a1a'
+  on-error: '#ffffff'
+  error-container: '#ffdad6'
+  on-error-container: '#93000a'
+  primary-fixed: '#acf4a4'
+  primary-fixed-dim: '#91d78a'
+  on-primary-fixed: '#002203'
+  on-primary-fixed-variant: '#0c5216'
+  secondary-fixed: '#c7ecc5'
+  secondary-fixed-dim: '#acd0aa'
+  on-secondary-fixed: '#022109'
+  on-secondary-fixed-variant: '#2e4e31'
+  tertiary-fixed: '#d3e4ff'
+  tertiary-fixed-dim: '#a3c9ff'
+  on-tertiary-fixed: '#001c38'
+  on-tertiary-fixed-variant: '#004882'
+  background: '#f8faf8'
+  on-background: '#191c1b'
+  surface-variant: '#e1e3e1'
+  text-main: '#1A1C1E'
+  text-muted: '#5A6167'
+  border-subtle: '#E0E0E0'
+  status-warning: '#BF360C'
+  status-danger: '#B71C1C'
+  status-success: '#1B5E20'
+typography:
+  display-telemetry:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 32px
+    fontWeight: '700'
+    lineHeight: 38px
+  headline-lg:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 24px
+    fontWeight: '700'
+    lineHeight: 30px
+    letterSpacing: -0.01em
+  headline-md:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 18px
+    fontWeight: '700'
+    lineHeight: 24px
+    letterSpacing: -0.01em
+  body-lg:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 16px
+    fontWeight: '500'
+    lineHeight: 24px
+  body-md:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 14px
+    fontWeight: '400'
+    lineHeight: 20px
+  body-sm:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 12px
+    fontWeight: '400'
+    lineHeight: 16px
+  label-lg:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 16px
+    fontWeight: '700'
+    lineHeight: 20px
+  label-md:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 14px
+    fontWeight: '600'
+    lineHeight: 18px
+  label-sm:
+    fontFamily: Plus Jakarta Sans
+    fontSize: 11px
+    fontWeight: '600'
+    lineHeight: 14px
+    letterSpacing: 0.02em
+rounded:
+  sm: 0.25rem
+  DEFAULT: 0.5rem
+  md: 0.75rem
+  lg: 1rem
+  xl: 1.5rem
+  full: 9999px
+spacing:
+  gutter: 1rem
+  margin: 1rem
+  space-xs: 0.25rem
+  space-sm: 0.5rem
+  space-md: 0.75rem
+  space-lg: 1rem
+  space-xl: 1.5rem
+---
+
+## Brand & Style
+
+This design system establishes a high-utility, utilitarian agritech design aesthetic tailored specifically for sorghum farmers operating in demanding outdoor field conditions. The product addresses low-latency monitoring of soil moisture, irrigation schedule enforcement, valve/pump telematics, and tank capacities under harsh sunlight and varying connectivity states.
+
+The design movement combines **Industrial Utilitarianism** with **Modern Flat Architecture**. It emphasizes clarity, physical tactility, immediate data comprehension, and high-visibility hierarchy. Instead of excessive gradients, blurry glassmorphism, or skeuomorphic novelties, the system employs clean structural borders, flat high-contrast cards, bold typography, and functional color coding that guarantees instant readability under bright daylight. Every critical state pairs distinct iconography with descriptive localized copy to eliminate ambiguity during urgent field decisions.
+
+## Colors
+
+The color palette reflects the agritech operational context: deep sorghum green conveys health and normal operations, deep reservoir blue signifies water metrics and meteorological conditions, while bright agricultural warning and danger tones drive real-time operational alerts.
+
+- **Primary (`#1B5E20`)**: Deep vegetative sorghum green. Applied to main screen actions, active bottom navigation tabs, affirmative sensor statuses ("Basah / Aman"), and activated pumps.
+- **Secondary (`#102F15`)**: Deep shaded green. Used exclusively for pressed, hover, and focused states of primary interactive triggers.
+- **Tertiary / Accent (`#01579B`)**: Hydrological deep blue. Applied to weather chips, water reservoir gauges, precipitation chances, and fluid consumption telemetry.
+- **Neutral (`#F5F7F5`)**: Soft, muted off-white canvas tone. Provides sufficient contrast against pure white cards and prevents glare outdoors.
+- **Surface (`#FFFFFF`)**: Pure white reserved for modular data cards, bottom sheets, form controls, and structured dialogs.
+- **Semantic Statuses**:
+  - `status-danger` (`#B71C1C`): Critical dryness warnings, urgent manual overrides, pump error states, and threshold breaches.
+  - `status-warning` (`#BF360C`): Advisory cautions, maintenance thresholds, and tank reserves dropping near critical minimums.
+  - `status-success` (`#1B5E20`): Normal soil hydration, active schedules, and verified sensor connectivity.
+
+Color is never the sole communicator of state; every alert, chip, and telemetry marker pairs these tones with semantic iconography and localized status strings.
+
+## Typography
+
+The typographic hierarchy prioritizes rapid scannability on handheld mobile screens. Plus Jakarta Sans provides crisp legibility at compact dimensions and clear numerals for IoT telemetry.
+
+- **Sensor Telemetry (`display-telemetry`)**: Fixed 32px bold numbers for soil moisture percentages and primary reservoir volume. Instantly readable at arm's length.
+- **Titles (`headline-lg`, `headline-md`)**: Distinct hierarchy dividing view headers (e.g., "Kebun Sorgum Saya") and structural card headers (e.g., "Zona B - Sorgum Numbu").
+- **Body (`body-lg`, `body-md`, `body-sm`)**: Standard text levels configured with comfortable line heights. Secondary info, sensor timestamps (e.g., "Diperbarui 10.24"), and device statuses utilize `body-sm` or `body-md` in muted tones.
+- **Labels (`label-lg`, `label-md`, `label-sm`)**: High-contrast, medium-to-bold weights engineered for button titles, pill indicators, unit badges, and bottom navigation labels.
+
+## Layout & Spacing
+
+The layout is optimized for single-column mobile viewports (target canonical viewport: 360x800 pt). It maintains a strictly disciplined fluid container model between 320px and 428px widths with no multi-column desktop sprawl.
+
+- **Canvas Margins & Gutter**: Fixed `margin` of `1rem` (16px) on horizontal borders ensures UI components do not touch hardware edges. The vertical stacked gap adheres to a uniform 16px rhythm between cards.
+- **Internal Spacing**:
+  - `space-xs` (4px): Micro offsets between icons and adjacent labels.
+  - `space-sm` (8px): Padding within status chips, pill tags, and compact weather indicators.
+  - `space-md` (12px): Standard inner padding for compact inputs, alert banners, and standard control elements.
+  - `space-lg` (16px): Structural internal padding for cards, sheets, and full-width touch containers.
+  - `space-xl` (24px): Section separation between header telematics and active zone feeds.
+
+## Elevation & Depth
+
+This system intentionally eliminates blur-heavy ambient drop shadows in favor of a crisp, flat physical structure suited for low-glare outdoor performance.
+
+- **Surface Boundaries**: Cards, input shells, bottom bars, and segment panels employ zero shadow elevation. Structural separation is maintained solely through a 1px solid stroke in `#E0E0E0` against the `#FFFFFF` surface resting on `#F5F7F5`.
+- **Active & Critical Elevation**: Urgent states do not float higher; instead, their border strokes scale to 2px solid accents (e.g., `#B71C1C` for parched zones) to signal status changes without relying on depth.
+- **Overlays & Modals**: Bottom sheets and critical confirmation modals utilize a flat white container pinned over a 50% opacity backdrop overlay (`rgba(0, 0, 0, 0.5)`). Modal interiors rely on clear dividing lines rather than internal card shadows.
+
+## Shapes
+
+The geometry balances friendly consumer accessibility with industrial hardware precision.
+
+- **Structural Cards & Sheets**: Formed with 16px border radii (`rounded-xl` in implementation), yielding softened visual framing for complex field modules.
+- **Interactive Triggers & Inputs**: Formed with 12px border radii (`rounded-md`), offering clear affordance for standard 48px to 56px touch targets.
+- **Tags, Pills, & Status Badges**: Formed with 8px border radii (`rounded-sm`), providing compact labels without resorting to completely circular pill shapes.
+- **Floating Controls & Radios**: Toggles and circular check indicators adhere to standard geometric discs for predictable touch interaction.
+
+## Components
+
+### Buttons
+- **Primary Button (`button-primary`)**: 56px height for primary triggers (e.g., "Mulai Siram"), 48px for standard triggers. Background `#1B5E20`, label `#FFFFFF`, border-radius 12px. Pressed state darkens to `#102F15`. Contains an explicit leading SVG icon when triggering physical equipment.
+- **Danger Override Button (`button-danger`)**: 56px height, background `#B71C1C`, label `#FFFFFF`, border-radius 12px. Dedicated exclusively to "Siram Sekarang" during critical soil dryness or immediate manual valve halts.
+- **Disabled State**: Background `#E0E0E0`, label `#5A6167`, cursor not-allowed. Applied automatically when water reservoir levels dip below safe pump intake levels (< 20%).
+
+### Cards
+- Standard zone cards feature a 1px border (`#E0E0E0`), 16px border-radius, `#FFFFFF` background, and 16px padding.
+- Displays zone identifier and sorghum variety header, large 32px moisture percentage, horizontal segmented fill gauge, semantic status chip, and explicit freshness indicator (e.g., "2 mnt lalu").
+
+### Status Chips & Badges
+- **Status Wet/Normal (`status-wet`)**: Background `#1B5E20`, text `#FFFFFF`, 8px padding, 8px radius. Includes checkmark icon.
+- **Status Dry/Alert (`status-dry`)**: Background `#B71C1C`, text `#FFFFFF`, 8px padding, 8px radius. Includes warning icon.
+- **Weather Chip (`weather-chip`)**: Background `#01579B`, text `#FFFFFF`, 8px padding, 8px radius. Displays ambient temperature alongside precipitation likelihood.
+
+### Warning Banner
+- Contained full-width banner within active views. Background `#F5F7F5`, bordered with a 1px solid `#BF360C` outline, text color `#BF360C`, 12px padding, 12px radius. Houses an inline action link or compact button.
+
+### Form Inputs & Toggles
+- Inputs feature 12px padding, 12px radius, 1px `#E0E0E0` border, `#FFFFFF` background, and `#1A1C1E` typography. Focused state highlights border in `#1B5E20`.
+- Native toggle switches for automated schedules: track in `#1B5E20` when active, `#E0E0E0` when inactive; thumb remains `#FFFFFF`.
+
+### Bottom Navigation Bar
+- Fixed 5-tab docked bar: Beranda, Kontrol, Otomatis, Riwayat, Pengaturan. Height 64px, surface `#FFFFFF`, top border 1px solid `#E0E0E0`. Active tab displays `#1B5E20` glyph and label; inactive tabs render in `#5A6167`.

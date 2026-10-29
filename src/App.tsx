@@ -1,0 +1,510 @@
+import { useState, useEffect } from 'react';
+import { Header } from './components/Header';
+import { BottomNav } from './components/BottomNav';
+import { HomeScreen } from './components/screens/HomeScreen';
+import { WateringScreen } from './components/screens/WateringScreen';
+import { HistoryScreen } from './components/screens/HistoryScreen';
+import { AllLogsScreen } from './components/screens/AllLogsScreen';
+import { SettingsScreen } from './components/screens/SettingsScreen';
+import { WateringModal } from './components/WateringModal';
+import { DeviceDetailModal } from './components/DeviceDetailModal';
+import { WhatsAppPreviewModal } from './components/WhatsAppPreviewModal';
+import {
+  INITIAL_PETAKS,
+  INITIAL_7_DAYS,
+  INITIAL_LOGS,
+  INITIAL_SETTINGS,
+} from './data/initialData';
+import {
+  PetakData,
+  WaterLogEntry,
+  DayMoisturePoint,
+  SettingsState,
+  TabType,
+  WateringPattern,
+} from './types';
+import { formatWhatsAppMessage } from './utils/telemetry';
+
+export default function App() {
+  const [currentTab, setCurrentTab] = useState<TabType>('beranda');
+  const [showAllLogs, setShowAllLogs] = useState(false);
+  const [petaks, setPetaks] = useState<PetakData[]>(INITIAL_PETAKS);
+  const [selectedPetakId, setSelectedPetakId] = useState<string>('petak-b');
+  const [sevenDayPoints, setSevenDayPoints] = useState<DayMoisturePoint[]>(INITIAL_7_DAYS);
+  const [logs, setLogs] = useState<WaterLogEntry[]>(INITIAL_LOGS);
+  const [settings, setSettings] = useState<SettingsState>(INITIAL_SETTINGS);
+
+  // UI display options
+  const [fontScale, setFontScale] = useState<'normal' | 'large' | 'xlarge'>('normal');
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('theme_preference');
+      if (saved) return saved === 'dark';
+    }
+    return false; // Default to Light Mode!
+  });
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Modals
+  const [isWateringModalOpen, setIsWateringModalOpen] = useState(false);
+  const [isWateringMinimized, setIsWateringMinimized] = useState(false);
+  const [wateringTargetPetak, setWateringTargetPetak] = useState<PetakData>(INITIAL_PETAKS[1]);
+  const [wateringDuration, setWateringDuration] = useState<number>(15);
+  const [wateringPattern, setWateringPattern] = useState<WateringPattern>('Tetes Pelan');
+
+  const [deviceModalOpen, setDeviceModalOpen] = useState(false);
+  const [deviceModalPetak, setDeviceModalPetak] = useState<PetakData | null>(null);
+  const [deviceModalIsPump, setDeviceModalIsPump] = useState(false);
+
+  const [whatsAppModalOpen, setWhatsAppModalOpen] = useState(false);
+  const mainRef = useState<HTMLDivElement | null>(null);
+
+  // Read URL params if any
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const tabParam = params.get('tab');
+    if (tabParam && ['beranda', 'siram', 'riwayat', 'pengaturan'].includes(tabParam)) {
+      setCurrentTab(tabParam as TabType);
+    }
+    if (params.get('view') === 'all-logs') {
+      setCurrentTab('riwayat');
+      setShowAllLogs(true);
+    }
+    if (params.get('theme') === 'dark') {
+      setDarkMode(true);
+    } else if (params.get('theme') === 'light') {
+      setDarkMode(false);
+    }
+  }, []);
+
+  // Functional Font Size Scaling
+  useEffect(() => {
+    const rootSize = fontScale === 'large' ? '18px' : fontScale === 'xlarge' ? '20px' : '16px';
+    document.documentElement.style.fontSize = rootSize;
+  }, [fontScale]);
+
+  // Scroll to top on tab or subview change
+  useEffect(() => {
+    const mainEl = document.querySelector('main');
+    if (mainEl) {
+      mainEl.scrollTop = 0;
+    }
+    window.scrollTo(0, 0);
+  }, [currentTab, showAllLogs]);
+
+  // Sync dark mode class reliably across html, body, and storage
+  useEffect(() => {
+    if (darkMode) {
+      document.documentElement.classList.add('dark');
+      document.documentElement.classList.remove('light');
+      document.body.classList.add('dark');
+      document.body.classList.remove('light');
+      try {
+        localStorage.setItem('theme_preference', 'dark');
+      } catch (e) {
+        // ignore storage error
+      }
+    } else {
+      document.documentElement.classList.remove('dark');
+      document.documentElement.classList.add('light');
+      document.body.classList.remove('dark');
+      document.body.classList.add('light');
+      try {
+        localStorage.setItem('theme_preference', 'light');
+      } catch (e) {
+        // ignore storage error
+      }
+    }
+  }, [darkMode]);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => {
+      setToastMessage(null);
+    }, 2800);
+  };
+
+  const handleToggleFontScale = () => {
+    setFontScale((prev) => {
+      if (prev === 'normal') {
+        showToast('Aa Ukuran Font: Besar (112%)');
+        return 'large';
+      }
+      if (prev === 'large') {
+        showToast('Aa Ukuran Font: Sangat Besar (125%)');
+        return 'xlarge';
+      }
+      showToast('Aa Ukuran Font: Standar (100%)');
+      return 'normal';
+    });
+  };
+
+  const handleRefresh = () => {
+    setIsRefreshing(true);
+    setTimeout(() => {
+      setIsRefreshing(false);
+      showToast('✓ Data telemetri sensor & pompa diperbarui');
+    }, 600);
+  };
+
+  const handleQuickWater = (petak: PetakData) => {
+    setWateringTargetPetak(petak);
+    setWateringDuration(15);
+    setWateringPattern('Tetes Pelan');
+    setIsWateringMinimized(false);
+    setIsWateringModalOpen(true);
+  };
+
+  const handleStartWateringFromScreen = (
+    petak: PetakData,
+    duration: number,
+    pattern: WateringPattern
+  ) => {
+    setWateringTargetPetak(petak);
+    setWateringDuration(duration);
+    setWateringPattern(pattern);
+    setIsWateringMinimized(false);
+    setIsWateringModalOpen(true);
+  };
+
+  const handleCompleteWatering = (
+    petakId: string,
+    duration: number,
+    pattern: WateringPattern
+  ) => {
+    // 1. Update petak moisture to safe 38%
+    setPetaks((prev) =>
+      prev.map((p) => {
+        if (p.id === petakId) {
+          return {
+            ...p,
+            moisture: 38,
+            lastWatered: 'Hari Ini, Baru Saja',
+          };
+        }
+        return p;
+      })
+    );
+
+    // 2. Prepend entry into logs
+    const target = petaks.find((p) => p.id === petakId) || wateringTargetPetak;
+    const newLog: WaterLogEntry = {
+      id: `log-${Date.now()}`,
+      petakId: target.id,
+      petakName: target.name,
+      variety: target.variety,
+      dateGroup: 'Hari Ini — 28 Okt 2024',
+      timeStr: 'Pukul 17.45 Sore',
+      shortDate: '28 Okt, 17.45 Sore',
+      durationMinutes: duration,
+      mode: 'Siram Sendiri',
+      pattern: pattern,
+      waterVolumeLiters: duration * 2,
+    };
+    setLogs((prev) => [newLog, ...prev]);
+
+    // 3. Update chart point Min 28
+    setSevenDayPoints((prev) =>
+      prev.map((pt, idx) => {
+        if (idx === 6) {
+          return {
+            ...pt,
+            moisture: 38,
+            wasWatered: true,
+          };
+        }
+        return pt;
+      })
+    );
+
+    setIsWateringModalOpen(false);
+    setIsWateringMinimized(false);
+    showToast(`✓ Berhasil menyiram ${target.name}! Kelembapan kini 38%`);
+  };
+
+  const handleToggleAutoWatering = (petakId: string) => {
+    setPetaks((prev) =>
+      prev.map((p) => {
+        if (p.id === petakId) {
+          const nextState = !p.autoWatering;
+          showToast(
+            nextState
+              ? `Jadwal otomatis ${p.name} diaktifkan`
+              : `Jadwal otomatis ${p.name} dinonaktifkan`
+          );
+          return { ...p, autoWatering: nextState };
+        }
+        return p;
+      })
+    );
+  };
+
+  const handleOpenDeviceModal = (petak?: PetakData, isPump = false) => {
+    setDeviceModalPetak(petak || null);
+    setDeviceModalIsPump(isPump);
+    setDeviceModalOpen(true);
+  };
+
+  const handleExportLogs = () => {
+    // Generate CSV content
+    const header = 'ID,Petak,Varietas,Tanggal,Waktu,Mode,Pola,Durasi_Menit,Volume_Liter\n';
+    const rows = logs
+      .map(
+        (l) =>
+          `"${l.id}","${l.petakName}","${l.variety}","${l.dateGroup}","${l.timeStr}","${l.mode}","${l.pattern}",${l.durationMinutes},${l.waterVolumeLiters}`
+      )
+      .join('\n');
+    const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', 'catatan-siram-kebun-sorgum.csv');
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast('✓ Laporan riwayat berhasil diunduh (CSV/Excel)');
+  };
+
+  const handleToggleTheme = () => {
+    const nextState = !darkMode;
+    setDarkMode(nextState);
+    showToast(nextState ? '🌙 Mode Gelap diaktifkan' : '☀️ Mode Terang (Light Mode) diaktifkan');
+  };
+
+  const countDryPetaks = petaks.filter((p) => p.moisture < 30).length;
+
+  const fontScaleClass =
+    fontScale === 'large'
+      ? 'text-[105%]'
+      : fontScale === 'xlarge'
+      ? 'text-[112%]'
+      : 'text-[100%]';
+
+  return (
+    <div
+      className={`min-h-screen bg-[#edf1ed] dark:bg-[#0c0e0d] flex flex-col items-center justify-start py-0 sm:py-6 selection:bg-[#c4e9c2] selection:text-[#1b5e20] ${darkMode ? 'dark' : ''} ${fontScaleClass}`}
+    >
+      {/* Quick Desktop Screen Switcher (visible on desktop viewports to easily preview all 5 screens in Light Mode) */}
+      <header className="hidden sm:flex items-center justify-between w-full max-w-md mb-2 px-1 text-xs text-[#5a6167] dark:text-[#9aa399]">
+        <button
+          onClick={handleToggleTheme}
+          title="Klik untuk beralih mode terang/gelap"
+          className="flex items-center gap-1.5 font-bold text-[#1b5e20] dark:text-[#81c784] hover:opacity-80 transition-opacity cursor-pointer bg-white dark:bg-[#1e2220] px-2.5 py-1 rounded-lg border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs"
+        >
+          <span className="w-2 h-2 rounded-full bg-[#1b5e20] dark:bg-[#81c784]" />
+          <span>{darkMode ? '🌙 Mode Gelap' : '☀️ Mode Terang'}</span>
+        </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={() => { setShowAllLogs(false); setCurrentTab('beranda'); }}
+            className={`px-2 py-0.5 rounded-md font-semibold transition-colors ${
+              currentTab === 'beranda' && !showAllLogs
+                ? 'bg-[#1b5e20] text-white'
+                : 'hover:bg-white/80 dark:hover:bg-[#1e2220]'
+            }`}
+          >
+            Beranda
+          </button>
+          <button
+            onClick={() => { setShowAllLogs(false); setCurrentTab('siram'); }}
+            className={`px-2 py-0.5 rounded-md font-semibold transition-colors ${
+              currentTab === 'siram' && !showAllLogs
+                ? 'bg-[#1b5e20] text-white'
+                : 'hover:bg-white/80 dark:hover:bg-[#1e2220]'
+            }`}
+          >
+            Siram
+          </button>
+          <button
+            onClick={() => { setShowAllLogs(false); setCurrentTab('riwayat'); }}
+            className={`px-2 py-0.5 rounded-md font-semibold transition-colors ${
+              currentTab === 'riwayat' && !showAllLogs
+                ? 'bg-[#1b5e20] text-white'
+                : 'hover:bg-white/80 dark:hover:bg-[#1e2220]'
+            }`}
+          >
+            Grafik
+          </button>
+          <button
+            onClick={() => { setShowAllLogs(true); setCurrentTab('riwayat'); }}
+            className={`px-2 py-0.5 rounded-md font-semibold transition-colors ${
+              showAllLogs
+                ? 'bg-[#1b5e20] text-white'
+                : 'hover:bg-white/80 dark:hover:bg-[#1e2220]'
+            }`}
+          >
+            Catatan
+          </button>
+          <button
+            onClick={() => { setShowAllLogs(false); setCurrentTab('pengaturan'); }}
+            className={`px-2 py-0.5 rounded-md font-semibold transition-colors ${
+              currentTab === 'pengaturan' && !showAllLogs
+                ? 'bg-[#1b5e20] text-white'
+                : 'hover:bg-white/80 dark:hover:bg-[#1e2220]'
+            }`}
+          >
+            Pengaturan
+          </button>
+        </div>
+      </header>
+
+      {/* Mobile Frame Container max-w-md matching the canonical mobile screens */}
+      <div
+        style={{ zoom: fontScale === 'large' ? 1.08 : fontScale === 'xlarge' ? 1.16 : 1.0 }}
+        className="w-full max-w-md bg-[#f5f7f5] dark:bg-[#121413] min-h-screen sm:min-h-[844px] sm:rounded-3xl flex flex-col shadow-xl sm:shadow-2xl relative border-x sm:border border-[#e0e0e0] dark:border-[#202522] overflow-hidden"
+      >
+        {/* Toast notification */}
+        {toastMessage && (
+          <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-[#1b5e20] text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-xl flex items-center gap-2 animate-in fade-in slide-in-from-top-3 max-w-xs text-center">
+            <span>{toastMessage}</span>
+          </div>
+        )}
+
+        {/* Global Header */}
+        <Header
+          currentTab={currentTab}
+          showAllLogs={showAllLogs}
+          onBackFromAllLogs={() => setShowAllLogs(false)}
+          fontScale={fontScale}
+          onToggleFontScale={handleToggleFontScale}
+          darkMode={darkMode}
+          onToggleDarkMode={handleToggleTheme}
+          onRefresh={handleRefresh}
+          isRefreshing={isRefreshing}
+        />
+
+        {/* Minimized Floating Watering Bar (YouTube/Chrome PIP style pinned at top) */}
+        {isWateringModalOpen && isWateringMinimized && (
+          <WateringModal
+            isOpen={true}
+            isMinimized={true}
+            onMinimize={() => setIsWateringMinimized(true)}
+            onMaximize={() => setIsWateringMinimized(false)}
+            onStopWatering={() => {
+              setIsWateringModalOpen(false);
+              setIsWateringMinimized(false);
+              showToast('Penyiraman dihentikan');
+            }}
+            petak={wateringTargetPetak}
+            durationMinutes={wateringDuration}
+            pattern={wateringPattern}
+            onCompleteWatering={handleCompleteWatering}
+          />
+        )}
+
+        {/* Main Body */}
+        <main className="flex-1 px-4 py-2 overflow-y-auto">
+          {showAllLogs ? (
+            <AllLogsScreen
+              logs={logs}
+              onExport={handleExportLogs}
+              onShareWhatsApp={() => setWhatsAppModalOpen(true)}
+            />
+          ) : (
+            <>
+              {currentTab === 'beranda' && (
+                <HomeScreen
+                  petaks={petaks}
+                  onQuickWater={handleQuickWater}
+                  onSelectPetakToWater={(id) => {
+                    setSelectedPetakId(id);
+                    setCurrentTab('siram');
+                  }}
+                  onOpenDeviceModal={handleOpenDeviceModal}
+                />
+              )}
+
+              {currentTab === 'siram' && (
+                <WateringScreen
+                  petaks={petaks}
+                  selectedPetakId={selectedPetakId}
+                  onSelectPetakId={setSelectedPetakId}
+                  onToggleAutoWatering={handleToggleAutoWatering}
+                  onStartWatering={handleStartWateringFromScreen}
+                />
+              )}
+
+              {currentTab === 'riwayat' && (
+                <HistoryScreen
+                  petaks={petaks}
+                  selectedPetakId={selectedPetakId}
+                  onSelectPetakId={setSelectedPetakId}
+                  logs={logs}
+                  sevenDayPoints={sevenDayPoints}
+                  onViewAllLogs={() => setShowAllLogs(true)}
+                  onExportLogs={handleExportLogs}
+                />
+              )}
+
+              {currentTab === 'pengaturan' && (
+                <SettingsScreen
+                  petaks={petaks}
+                  settings={settings}
+                  onUpdateSettings={(newVals) => setSettings((s) => ({ ...s, ...newVals }))}
+                  onResetSettings={() => {
+                    setSettings(INITIAL_SETTINGS);
+                    showToast('Pengaturan dikembalikan ke setelan pabrik');
+                  }}
+                  onOpenDeviceModal={handleOpenDeviceModal}
+                  onOpenWhatsAppPreview={() => setWhatsAppModalOpen(true)}
+                  darkMode={darkMode}
+                  onToggleDarkMode={handleToggleTheme}
+                />
+              )}
+            </>
+          )}
+        </main>
+
+        {/* Docked Bottom Navigation */}
+        <BottomNav
+          currentTab={showAllLogs ? 'riwayat' : currentTab}
+          onSelectTab={(tab) => {
+            setShowAllLogs(false);
+            setCurrentTab(tab);
+          }}
+          urgentCount={countDryPetaks}
+        />
+
+        {/* Full Expanded Watering Modal */}
+        {isWateringModalOpen && !isWateringMinimized && (
+          <WateringModal
+            isOpen={true}
+            isMinimized={false}
+            onMinimize={() => setIsWateringMinimized(true)}
+            onMaximize={() => setIsWateringMinimized(false)}
+            onStopWatering={() => {
+              setIsWateringModalOpen(false);
+              setIsWateringMinimized(false);
+              showToast('Penyiraman dihentikan');
+            }}
+            petak={wateringTargetPetak}
+            durationMinutes={wateringDuration}
+            pattern={wateringPattern}
+            onCompleteWatering={handleCompleteWatering}
+          />
+        )}
+
+        <DeviceDetailModal
+          isOpen={deviceModalOpen}
+          onClose={() => setDeviceModalOpen(false)}
+          petak={deviceModalPetak}
+          isPump={deviceModalIsPump}
+        />
+
+        <WhatsAppPreviewModal
+          isOpen={whatsAppModalOpen}
+          onClose={() => setWhatsAppModalOpen(false)}
+          phoneNumber={settings.whatsappNumber}
+          messageText={formatWhatsAppMessage(
+            'Petak B',
+            'Sorgum Numbu',
+            petaks.find((p) => p.id === 'petak-b')?.moisture || 24,
+            settings.dryThreshold
+          )}
+        />
+      </div>
+    </div>
+  );
+}
