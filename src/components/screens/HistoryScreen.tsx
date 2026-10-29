@@ -143,7 +143,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   const recentLogs = logs.slice(0, 4);
 
   return (
-    <div className="space-y-4 md:space-y-6 pb-20 md:pb-6 pt-1 md:pt-2">
+    <div className="space-y-4 md:space-y-3 pb-20 md:pb-6 pt-1 md:pt-2">
       {/* Baris atas: 3 kartu (2 metrik + kontrol) */}
       <div className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4 items-stretch">
       
