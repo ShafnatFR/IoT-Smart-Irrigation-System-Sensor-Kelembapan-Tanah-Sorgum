@@ -17,36 +17,6 @@ import {
 } from 'lucide-react';
 import { PetakData, WateringPattern } from '../../types';
 
-// Rekomendasi pola berdasar kelembapan tanah petak terpilih:
-// - <30% (kering): butuh curahan deras & cepat → Fokus/Jet
-// - 30–40% (cukup): jaga lembut merata → Kabut
-// - >40% (segar): cukup percik merata ringan → Menyebar
-export function getRecommendedPattern(moisture: number): {
-  pattern: WateringPattern;
-  title: string;
-  reason: string;
-} {
-  if (moisture < 30) {
-    return {
-      pattern: 'Mode Fokus / Lurus / Jet (Stream)',
-      title: 'Mode Fokus / Jet',
-      reason: `Tanah kering (${moisture}%) — butuh curahan deras agar cepat basah.`,
-    };
-  }
-  if (moisture <= 40) {
-    return {
-      pattern: 'Mode Kabut (Mist / Embun)',
-      title: 'Mode Kabut',
-      reason: `Kelembapan cukup (${moisture}%) — kabut halus menjaga tanah tetap lembap tanpa becek.`,
-    };
-  }
-  return {
-    pattern: 'Mode Menyebar / Melebar (Wide / Spread)',
-    title: 'Mode Menyebar',
-    reason: `Tanah masih segar (${moisture}%) — sebaran lebar ringan cukup untuk menjaga merata.`,
-  };
-}
-
 interface WateringScreenProps {
   petaks: PetakData[];
   selectedPetakId: string;
@@ -342,34 +312,6 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
                 Pilih cara semprot
               </span>
             </div>
-
-            {/* Banner rekomendasi pola berdasar kelembapan petak terpilih */}
-            {(() => {
-              const rec = getRecommendedPattern(currentPetak.moisture);
-              const alreadySelected = selectedPattern === rec.pattern;
-              return (
-                <div className="flex items-start gap-2.5 p-3 rounded-2xl bg-[#f0f7f0] dark:bg-[#1a231c] border border-[#c8e6c9] dark:border-[#2f4f34]">
-                  <div className="w-8 h-8 rounded-xl bg-[#1b5e20] dark:bg-[#81c784] text-white dark:text-[#191c1b] flex items-center justify-center shrink-0">
-                    <Sparkles className="w-4 h-4" />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <p className="text-xs md:text-[13px] text-[#1a1c1e] dark:text-[#eff1ef] leading-snug">
-                      <span className="font-bold">Rekomendasi {currentPetak.name}: {rec.title}.</span>{' '}
-                      {rec.reason}
-                    </p>
-                    {!alreadySelected && (
-                      <button
-                        onClick={() => setSelectedPattern(rec.pattern)}
-                        className="mt-2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1b5e20] hover:bg-[#102f15] text-white text-[11.5px] md:text-xs font-bold transition-colors cursor-pointer"
-                      >
-                        <Check className="w-3.5 h-3.5 stroke-[3]" />
-                        <span>Pakai {rec.title}</span>
-                      </button>
-                    )}
-                  </div>
-                </div>
-              );
-            })()}
 
             <div className="grid grid-cols-2 md:grid-cols-2 gap-2.5 md:gap-3">
               {patterns.map((pat) => {
