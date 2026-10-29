@@ -36,7 +36,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ currentTab, onSelectTab, u
   return (
     <nav
       aria-label="Navigasi Utama"
-      className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 dark:bg-[#191c1b]/95 backdrop-blur-md border-t border-[#e0e0e0] dark:border-[#2c332e] h-16 flex items-center justify-around px-2 max-w-md mx-auto"
+      className="fixed bottom-0 left-0 right-0 z-30 md:hidden bg-white/95 dark:bg-[#191c1b]/95 backdrop-blur-md border-t border-[#e0e0e0] dark:border-[#2c332e] h-16 flex items-center justify-around px-2 max-w-md mx-auto"
     >
       {tabs.map((tab) => {
         const isActive = currentTab === tab.id;

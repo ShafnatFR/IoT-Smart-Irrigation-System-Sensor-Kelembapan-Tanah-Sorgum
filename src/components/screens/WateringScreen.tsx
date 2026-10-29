@@ -83,7 +83,7 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
   };
 
   return (
-    <div className="space-y-4 pb-20 pt-1">
+    <div className="space-y-4 pb-20 md:pb-6 pt-1 md:pt-2">
       {/* Top Section Header */}
       <div className="flex items-center justify-between px-1">
         <label htmlFor="petak-dropdown-btn" className="text-xs font-semibold text-[#5a6167] dark:text-[#9aa399]">
@@ -214,7 +214,7 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 md:gap-4">
           {patterns.map((pat) => {
             const isSelected = selectedPattern === pat.id;
             const Icon = pat.icon;

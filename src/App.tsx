@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
+import { DesktopSidebar } from './components/DesktopSidebar';
 import { HomeScreen } from './components/screens/HomeScreen';
 import { WateringScreen } from './components/screens/WateringScreen';
 import { HistoryScreen } from './components/screens/HistoryScreen';
@@ -346,11 +347,29 @@ export default function App() {
         </div>
       </header>
 
-      {/* Mobile Frame Container max-w-md matching the canonical mobile screens */}
+      {/* Main Frame: phone look on mobile, wide panel on tablet/desktop */}
       <div
         style={{ zoom: fontSizePercent / 100 }}
-        className="w-full max-w-md bg-[#f5f7f5] dark:bg-[#121413] min-h-screen sm:min-h-[844px] sm:rounded-3xl flex flex-col shadow-xl sm:shadow-2xl relative border-x sm:border border-[#e0e0e0] dark:border-[#202522] overflow-hidden transition-[zoom] duration-150"
+        className="w-full max-w-md md:max-w-3xl lg:max-w-5xl xl:max-w-6xl bg-[#f5f7f5] dark:bg-[#121413] min-h-screen md:min-h-[calc(100vh-3rem)] sm:rounded-3xl flex flex-col md:flex-row shadow-xl sm:shadow-2xl relative border-x md:border md:rounded-3xl border-[#e0e0e0] dark:border-[#202522] overflow-hidden transition-[zoom] duration-150"
       >
+        {/* Sidebar nav for tablet & desktop */}
+        <DesktopSidebar
+          currentTab={currentTab}
+          showAllLogs={showAllLogs}
+          onSelectTab={(tab) => {
+            setShowAllLogs(false);
+            setCurrentTab(tab);
+          }}
+          onShowAllLogs={() => {
+            setCurrentTab('riwayat');
+            setShowAllLogs(true);
+          }}
+          urgentCount={countDryPetaks}
+          darkMode={darkMode}
+          onToggleDarkMode={handleToggleTheme}
+        />
+
+        <div className="flex-1 flex flex-col min-w-0">
         {/* Toast notification */}
         {toastMessage && (
           <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-[#1b5e20] text-white px-4 py-2.5 rounded-xl text-xs font-bold shadow-xl flex items-center gap-2 animate-in fade-in slide-in-from-top-3 max-w-xs text-center">
@@ -393,7 +412,7 @@ export default function App() {
         )}
 
         {/* Main Body */}
-        <main className="flex-1 px-4 py-2 overflow-y-auto">
+        <main className="flex-1 px-4 md:px-6 lg:px-8 py-2 md:py-4 overflow-y-auto">
           {showAllLogs ? (
             <AllLogsScreen
               logs={logs}
@@ -504,6 +523,7 @@ export default function App() {
             settings.dryThreshold
           )}
         />
+        </div>
       </div>
     </div>
   );

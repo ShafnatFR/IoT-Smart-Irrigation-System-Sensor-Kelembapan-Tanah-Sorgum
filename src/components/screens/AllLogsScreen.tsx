@@ -47,7 +47,7 @@ export const AllLogsScreen: React.FC<AllLogsScreenProps> = ({
   }, {} as Record<string, WaterLogEntry[]>);
 
   return (
-    <div className="space-y-4 pb-20 pt-1">
+    <div className="space-y-4 md:space-y-6 pb-20 md:pb-6 pt-1 md:pt-2">
       {/* Filter Card */}
       <div className="bg-white dark:bg-[#1e2220] rounded-2xl p-4 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-3.5">
         {/* Pilih Petak Kebun */}
@@ -158,7 +158,7 @@ export const AllLogsScreen: React.FC<AllLogsScreenProps> = ({
       </div>
 
       {/* Grouped Logs List */}
-      <div className="space-y-4">
+      <div className="space-y-4 md:grid md:grid-cols-2 md:gap-4 md:space-y-0 xl:grid-cols-3">
         {Object.entries(groupedLogs).map(([dateGroup, items]) => (
           <div key={dateGroup} className="space-y-2">
             <div className="flex items-center justify-between px-1">

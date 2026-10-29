@@ -60,7 +60,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   };
 
   return (
-    <div className="space-y-4 pb-20 pt-1">
+    <div className="space-y-4 md:space-y-6 pb-20 md:pb-6 pt-1 md:pt-2">
       {/* Detailed Weather Card with Hourly Forecast */}
       <div className="bg-white dark:bg-[#1e2220] rounded-2xl p-4 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-3.5">
         {/* Weather Main Header */}
@@ -178,7 +178,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       </div>
 
       {/* Zone Cards */}
-      <div className="space-y-3.5">
+      <div className="space-y-3.5 md:space-y-0 md:grid md:grid-cols-2 lg:grid-cols-3 md:gap-4 md:items-start">
         {petaks.map((petak) => {
           const isDry = petak.moisture < 30;
 

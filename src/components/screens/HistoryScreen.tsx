@@ -75,7 +75,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   const recentLogs = logs.slice(0, 4);
 
   return (
-    <div className="space-y-4 pb-20 pt-1">
+    <div className="space-y-4 md:space-y-6 pb-20 md:pb-6 pt-1 md:pt-2">
       {/* Top Petak Selector & Export Button */}
       <div className="flex items-center gap-2">
         <div className="relative flex-1">
@@ -163,7 +163,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
       </div>
 
       {/* 2 Metric Cards Side-by-Side */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
         {/* Card 1: Penyiraman */}
         <div className="bg-white dark:bg-[#1e2220] rounded-2xl p-3.5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs relative">
           <div className="flex justify-between items-start">
@@ -413,7 +413,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         </div>
 
         {/* 4 Items preview */}
-        <div className="space-y-2">
+        <div className="space-y-2 md:space-y-0 md:grid md:grid-cols-2 md:gap-4">
           {recentLogs.map((log) => {
             const isManual = log.mode === 'Siram Sendiri';
 
