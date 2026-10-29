@@ -119,9 +119,28 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
 
   return (
     <div className="space-y-4 md:space-y-6 pb-20 md:pb-6 pt-1 md:pt-2">
-      {/* Filter: pilih petak + unduh sebaris, rentang waktu full-width di bawahnya */}
-      <div className="space-y-3">
-      <div className="flex items-center gap-2">
+      {/* Metric Cards — sejajar dengan pemilih petak */}
+      <div className="grid grid-cols-2 md:grid-cols-[1.2fr_1fr_1fr] gap-3 md:gap-4 items-stretch">
+      {/* Segmented Filter Buttons — full width di HP, kolom 1 di desktop */}
+      <div className="col-span-2 md:col-span-1 flex bg-[#e8eae8] dark:bg-[#252a27] p-1 rounded-xl gap-1 md:self-stretch md:flex-col md:justify-center">
+        {(['live', '7 Hari Terakhir', '30 Hari', 'Bulan Ini'] as const).map((tab) => {
+          const isActive = timeRange === tab;
+          return (
+            <button
+              key={tab}
+              onClick={() => setTimeRange(tab)}
+              className={`flex-1 py-1.5 md:py-2 px-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
+                isActive
+                  ? 'bg-[#1b5e20] text-white shadow-xs'
+                  : 'text-[#41493e] dark:text-[#9aa399] hover:text-[#1a1c1e]'
+              }`}
+            >
+              {tab === 'live' ? '● Live' : tab}
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex items-center gap-2 col-span-2 md:col-span-1">
         <div className="relative flex-1">
           <button
             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
@@ -205,29 +224,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         </button>
       </div>
 
-      {/* Segmented Filter Buttons — full width di bawah pilih petak */}
-      <div className="flex bg-[#e8eae8] dark:bg-[#252a27] p-1 rounded-xl gap-1">
-        {(['live', '7 Hari Terakhir', '30 Hari', 'Bulan Ini'] as const).map((tab) => {
-          const isActive = timeRange === tab;
-          return (
-            <button
-              key={tab}
-              onClick={() => setTimeRange(tab)}
-              className={`flex-1 py-1.5 px-2 rounded-lg text-xs font-bold transition-all whitespace-nowrap ${
-                isActive
-                  ? 'bg-[#1b5e20] text-white shadow-xs'
-                  : 'text-[#41493e] dark:text-[#9aa399] hover:text-[#1a1c1e]'
-              }`}
-            >
-              {tab === 'live' ? '● Live' : tab}
-            </button>
-          );
-        })}
-      </div>
-      </div>
-
-      {/* Metric Cards — paling atas, rata tengah */}
-      <div className="grid grid-cols-2 gap-3 md:gap-4 max-w-md md:max-w-xl mx-auto w-full">
+      {/* Metric Cards — kolom 2 & 3, sejajar pemilih petak */}
         {/* Card 1: Penyiraman */}
         <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-3.5 md:p-5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs relative text-center">
           <div className="flex justify-center items-center gap-2">
