@@ -440,12 +440,12 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                         stroke="#ffffff"
                         strokeWidth="1.5"
                       />
-                      {pi === 0 && (idx % 5 === 0 || idx === vals.length - 1) && (
+                      {pi === 0 && (
                         <text
                           x={x}
                           y={startY + chartHeight + 15}
                           textAnchor="middle"
-                          fontSize="9.5"
+                          fontSize="7.5"
                           fill={isDryPoint ? '#b71c1c' : '#5a6167'}
                           fontWeight={isDryPoint || isHovered ? 'bold' : '500'}
                         >
