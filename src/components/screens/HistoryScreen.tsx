@@ -122,9 +122,11 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
 
   return (
     <div className="space-y-4 md:space-y-6 pb-20 md:pb-6 pt-1 md:pt-2">
-      {/* Metric Cards — sejajar dengan pemilih petak */}
-      <div className="grid grid-cols-2 md:grid-cols-[1.1fr_1.1fr_1fr_1fr] gap-3 md:gap-4 items-stretch">
-      <div className="flex items-center gap-2 col-span-2 md:col-span-1">
+      {/* Baris atas: 3 kartu (kontrol + 2 metrik) */}
+      <div className="grid grid-cols-2 md:grid-cols-3 gap-3 md:gap-4 items-stretch">
+      {/* Kartu 1: kontrol grafik (petak + rentang + unduh) */}
+      <div className="lift col-span-2 md:col-span-1 bg-white dark:bg-[#1e2220] rounded-2xl p-3 md:p-4 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-2.5">
+      <div className="flex items-center gap-2">
         <div className="relative flex-1">
           <button
             onClick={() => setIsDropdownOpen(!isDropdownOpen)}
@@ -198,23 +200,15 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
           )}
         </div>
 
-        <button
-          onClick={onExportLogs}
-          aria-label="Unduh Catatan Riwayat"
-          title="Unduh Catatan"
-          className="w-12 h-12 rounded-2xl bg-white dark:bg-[#1e2220] border border-[#e0e0e0] dark:border-[#2c332e] flex items-center justify-center text-[#1a1c1e] dark:text-[#eff1ef] hover:bg-[#f5f7f5] shadow-xs transition-colors shrink-0"
-        >
-          <Download className="w-5 h-5 text-[#1a1c1e] dark:text-[#eff1ef]" />
-        </button>
       </div>
 
-      {/* Dropdown rentang waktu — kolom 2 di desktop, full-width di HP */}
-      <div className="relative col-span-2 md:col-span-1">
+      {/* Dropdown rentang waktu */}
+      <div className="relative">
         <button
           onClick={() => setIsRangeOpen(!isRangeOpen)}
           aria-expanded={isRangeOpen}
           aria-label="Pilih rentang waktu grafik"
-          className="w-full h-full min-h-[68px] bg-white dark:bg-[#1e2220] rounded-2xl p-3 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs flex items-center gap-2.5 text-left"
+          className="w-full bg-[#f8faf8] dark:bg-[#252a27] rounded-xl p-2.5 border border-[#e0e0e0] dark:border-[#2c332e] flex items-center gap-2.5 text-left hover:border-[#a5d6a7] transition-colors"
         >
           <div className={`w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs shrink-0 ${
             isLive
@@ -260,7 +254,16 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         )}
       </div>
 
-      {/* Metric Cards — kolom 2 & 3, sejajar pemilih petak */}
+        <button
+          onClick={onExportLogs}
+          className="w-full h-11 rounded-xl border-2 border-dashed border-[#1b5e20] dark:border-[#81c784] text-[#1b5e20] dark:text-[#81c784] hover:bg-[#e8f5e9]/70 dark:hover:bg-[#1b3d22]/30 font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer"
+        >
+          <Download className="w-4 h-4" />
+          <span>Unduh Data Grafik</span>
+        </button>
+      </div>
+
+      {/* Metric Cards — kolom 2 & 3, sejajar kartu kontrol */}
         {/* Card 1: Penyiraman */}
         <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-3.5 md:p-5 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs relative text-center">
           <div className="flex justify-center items-center gap-2">
