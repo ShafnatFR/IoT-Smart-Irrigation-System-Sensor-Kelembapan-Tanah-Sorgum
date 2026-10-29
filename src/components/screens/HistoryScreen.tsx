@@ -12,6 +12,7 @@ import {
   Radio,
 } from 'lucide-react';
 import { PetakData, WaterLogEntry, DayMoisturePoint } from '../../types';
+import { shortPattern, shortTime } from '../../utils/logFormat';
 
 // Warna garis tiap petak — dipakai di legenda & SVG + tabel
 const PETAK_COLORS = ['#1b5e20', '#005395', '#c2410c', '#6d28d9', '#0e7490', '#b71c1c'];
@@ -489,8 +490,8 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
             <table className="w-full text-left text-xs md:text-[13px] min-w-[620px]">
               <thead>
                 <tr className="text-[#5a6167] dark:text-[#9aa399] text-[10.5px] md:text-[11.5px] uppercase tracking-wide border-b border-[#f0f2f0] dark:border-[#2c332e]">
+                  <th className="font-bold px-4 md:px-5 py-2.5">Tanggal</th>
                   <th className="font-bold px-4 md:px-5 py-2.5">Petak</th>
-                  <th className="font-bold px-4 md:px-5 py-2.5">Waktu</th>
                   <th className="font-bold px-4 md:px-5 py-2.5">Pola</th>
                   <th className="font-bold px-4 md:px-5 py-2.5 text-right">Durasi</th>
                   <th className="font-bold px-4 md:px-5 py-2.5 text-right">Mode</th>
@@ -501,6 +502,16 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                   const isAuto = log.mode === 'Otomatis';
                   return (
                     <tr key={log.id} className="hover:bg-[#f8faf8] dark:hover:bg-[#1a1e1c] transition-colors">
+                      <td className="px-4 md:px-5 py-3 whitespace-nowrap">
+                        <div>
+                          <div className="font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
+                            {log.dateGroup}
+                          </div>
+                          <div className="text-[11px] md:text-xs text-[#5a6167] dark:text-[#9aa399]">
+                            {shortTime(log.shortDate.split(', ')[1] ?? log.shortDate)}
+                          </div>
+                        </div>
+                      </td>
                       <td className="px-4 md:px-5 py-3">
                         <div className="flex items-center gap-2.5">
                           <div className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
@@ -512,19 +523,13 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                           </div>
                           <div>
                             <div className="font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
-                              {log.petakName}
-                            </div>
-                            <div className="text-sm md:text-sm text-[#5a6167] dark:text-[#9aa399]">
-                              {log.variety}
+                              {log.petakName.replace('Petak ', '')}
                             </div>
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 md:px-5 py-3 text-[#41493e] dark:text-[#c4e9c2] whitespace-nowrap">
-                        {log.shortDate}
-                      </td>
                       <td className="px-4 md:px-5 py-3 text-[#41493e] dark:text-[#c4e9c2]">
-                        {log.pattern} ({log.durationMinutes} menit)
+                        {shortPattern(log.pattern)}
                       </td>
                       <td className="px-4 md:px-5 py-3 text-right font-bold text-[#1a1c1e] dark:text-[#eff1ef] whitespace-nowrap">
                         {log.durationMinutes} mnt
