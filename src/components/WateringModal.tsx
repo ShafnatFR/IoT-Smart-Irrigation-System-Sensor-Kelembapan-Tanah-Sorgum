@@ -7,9 +7,20 @@ import {
   Maximize2,
   X,
   Play,
+  Pause,
   Square,
 } from 'lucide-react';
 import { PetakData, WateringPattern } from '../types';
+
+const MODES: WateringPattern[] = [
+  'Mode Kabut (Mist / Embun)',
+  'Mode Fokus / Lurus / Jet (Stream)',
+  'Mode Menyebar / Melebar (Wide / Spread)',
+  'Mode Rotasi 360 Derajat',
+];
+
+const shortMode = (m: WateringPattern) =>
+  m.replace('Mode ', '').replace(' (Mist / Embun)', '').replace(' (Stream)', '').replace(' / Lurus / Jet', '').replace(' / Melebar (Wide / Spread)', '').replace(' Derajat', '°');
 
 interface WateringModalProps {
   isOpen: boolean;
@@ -37,6 +48,8 @@ export const WateringModal: React.FC<WateringModalProps> = ({
   const [secondsRemaining, setSecondsRemaining] = useState(durationMinutes * 60);
   const [currentMoisture, setCurrentMoisture] = useState(petak.moisture);
   const [isCompleted, setIsCompleted] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const [activePattern, setActivePattern] = useState<WateringPattern>(pattern);
   const [flowRate, setFlowRate] = useState(2.1);
 
   useEffect(() => {
@@ -44,8 +57,12 @@ export const WateringModal: React.FC<WateringModalProps> = ({
       setSecondsRemaining(durationMinutes * 60);
       setCurrentMoisture(petak.moisture);
       setIsCompleted(false);
+      setIsPaused(false);
+      setActivePattern(pattern);
       return;
     }
+
+    if (isPaused) return;
 
     const timer = setInterval(() => {
       setSecondsRemaining((prev) => {
@@ -68,12 +85,12 @@ export const WateringModal: React.FC<WateringModalProps> = ({
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [isOpen, durationMinutes, petak.moisture]);
+  }, [isOpen, durationMinutes, petak.moisture, isPaused]);
 
   if (!isOpen) return null;
 
   const handleFinish = () => {
-    onCompleteWatering(petak.id, durationMinutes, pattern);
+    onCompleteWatering(petak.id, durationMinutes, activePattern);
   };
 
   const minutes = Math.floor(secondsRemaining / 60);
@@ -110,7 +127,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
                 </span>
               </div>
               <p className="text-[11px] text-emerald-100/85 truncate leading-tight mt-0.5">
-                {petak.variety} • {pattern} • {Math.round(currentMoisture)}%
+                {petak.variety} • {activePattern} • {Math.round(currentMoisture)}%
               </p>
             </div>
 
@@ -222,7 +239,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
                 <>
                   <Droplets className="w-8 h-8 text-[#0284c7] animate-pulse" />
                   <span className="text-[10px] font-bold text-[#0369a1] dark:text-[#7dd3fc] mt-1">
-                    {pattern}
+                    {shortMode(activePattern)}
                   </span>
                 </>
               )}
@@ -242,9 +259,56 @@ export const WateringModal: React.FC<WateringModalProps> = ({
               {/* Progress Bar */}
               <div className="w-full bg-[#eceeec] dark:bg-[#2a302c] rounded-full h-2.5 my-3 overflow-hidden">
                 <div
-                  className="bg-[#1b5e20] h-2.5 rounded-full transition-all duration-500 ease-out"
+                  className={`h-2.5 rounded-full transition-all duration-500 ease-out ${isPaused ? 'bg-amber-500' : 'bg-[#1b5e20]'}`}
                   style={{ width: `${progressPercent}%` }}
                 />
+              </div>
+
+              {/* Play/Pause + pilih mode */}
+              <div className="flex items-center justify-center gap-2 my-3">
+                <button
+                  onClick={() => setIsPaused((p) => !p)}
+                  aria-label={isPaused ? 'Lanjutkan penyiraman' : 'Jeda penyiraman'}
+                  className={`w-12 h-12 rounded-full flex items-center justify-center transition-all cursor-pointer shadow-md ${
+                    isPaused
+                      ? 'bg-[#1b5e20] hover:bg-[#102f15] text-white'
+                      : 'bg-amber-500 hover:bg-amber-600 text-white'
+                  }`}
+                >
+                  {isPaused ? (
+                    <Play className="w-5 h-5 fill-white text-white" />
+                  ) : (
+                    <Pause className="w-5 h-5 fill-white text-white" />
+                  )}
+                </button>
+                <span className="text-xs font-bold text-[#41493e] dark:text-[#c4e9c2]">
+                  {isPaused ? 'Dijeda — ketuk play untuk lanjut' : 'Menyiram — ketuk pause untuk jeda'}
+                </span>
+              </div>
+
+              {/* Pilihan mode saat berjalan */}
+              <div className="text-left">
+                <p className="text-[11px] font-bold text-[#5a6167] dark:text-[#9aa399] mb-1.5 px-1">
+                  Ganti Mode Saat Menyiram
+                </p>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {MODES.map((m) => {
+                    const active = activePattern === m;
+                    return (
+                      <button
+                        key={m}
+                        onClick={() => setActivePattern(m)}
+                        className={`px-2.5 py-2 rounded-xl text-[11px] font-bold transition-all cursor-pointer border ${
+                          active
+                            ? 'bg-[#1b5e20] text-white border-[#1b5e20]'
+                            : 'bg-white dark:bg-[#252a27] text-[#41493e] dark:text-[#c4e9c2] border-[#e0e0e0] dark:border-[#2c332e] hover:border-[#1b5e20]'
+                        }`}
+                      >
+                        {shortMode(m)}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
 
               {/* Telemetry live cards */}
