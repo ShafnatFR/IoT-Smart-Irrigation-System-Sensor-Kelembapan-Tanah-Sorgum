@@ -206,9 +206,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <span className="text-[34px] font-extrabold text-[#b71c1c] dark:text-[#ef4444] tracking-tight leading-none">
                     {petak.moisture}%
                   </span>
-                  <span className="text-[12px] font-medium text-[#b71c1c] dark:text-[#fca5a5] leading-tight">
-                    Kurang air (Tanah mulai kering)
-                  </span>
                 </div>
 
                 {/* Progress bar */}
@@ -258,11 +255,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <div className="flex items-baseline gap-2 pt-0.5">
                 <span className="text-[34px] font-extrabold text-[#1b5e20] dark:text-[#81c784] tracking-tight leading-none">
                   {petak.moisture}%
-                </span>
-                <span className="text-[12px] text-[#5a6167] dark:text-[#9aa399] leading-tight">
-                  {isFresh
-                    ? 'Kondisi: Segar, belum perlu disiram'
-                    : 'Kondisi: Aman & Cukup Air'}
                 </span>
               </div>
 
