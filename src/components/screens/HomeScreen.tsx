@@ -190,7 +190,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       {petak.name} ({petak.variety})
                     </h3>
                     <p className="text-[12px] font-medium text-[#b71c1c] dark:text-[#f87171]">
-                      {petak.rows} • Perlu Disiram
+                      Perlu Disiram
                     </p>
                   </div>
 
@@ -245,9 +245,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <h3 className="text-[15px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] leading-snug">
                     {petak.name} ({petak.variety})
                   </h3>
-                  <p className="text-[12px] text-[#5a6167] dark:text-[#9aa399]">
-                    {petak.rows}
-                  </p>
                 </div>
 
                 {/* Green badge */}
