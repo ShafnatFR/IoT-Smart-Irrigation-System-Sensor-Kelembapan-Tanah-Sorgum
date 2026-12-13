@@ -18,8 +18,11 @@ import {
   EyeOff,
   Clock,
   Sparkles,
+  Camera,
 } from 'lucide-react';
 import { PetakData } from '../types';
+import { DeviceScanOverlay } from './DeviceScanOverlay';
+import { rotateDeviceToken } from '../utils/dataApi';
 
 interface DeviceDetailModalProps {
   isOpen: boolean;
@@ -43,7 +46,7 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
   onSavePetakApi,
   onSavePumpApi,
   onAddNewDevice,
-  pumpApiEndpoint = 'https://api.iot-sorgum.id/v1/actuators/pump-main',
+  pumpApiEndpoint = 'https://api.kebunpintar.id/v1/actuators/pump-main',
   pumpApiToken = 'tok_pump_relay_sec11w',
 }) => {
   // Form states for existing petak
@@ -54,15 +57,21 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
   const [isTestingPing, setIsTestingPing] = useState(false);
   const [pingSuccessMs, setPingSuccessMs] = useState<number | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  // Ganti token perangkat lewat server (token baru hanya dikirim sekali).
+  const [isRotating, setIsRotating] = useState(false);
+  const [rotateResult, setRotateResult] = useState<{ deviceUid?: string; deviceToken: string } | null>(null);
+  const [rotateError, setRotateError] = useState<string | null>(null);
+  const [tokenCopied, setTokenCopied] = useState(false);
 
   // Form states for new device
   const [newName, setNewName] = useState('');
-  const [newVariety, setNewVariety] = useState('Sorgum Super 1');
+  const [newVariety, setNewVariety] = useState('Varietas Baru');
   const [newRows, setNewRows] = useState('Baris 37–48');
   const [newSensorId, setNewSensorId] = useState('');
   const [newEndpoint, setNewEndpoint] = useState('');
   const [newToken, setNewToken] = useState('');
   const [newMoisture, setNewMoisture] = useState(35);
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
 
   useEffect(() => {
     if (isOpen) {
@@ -70,14 +79,18 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
       setPingSuccessMs(null);
       setIsTestingPing(false);
       setShowToken(false);
+      setIsRotating(false);
+      setRotateResult(null);
+      setRotateError(null);
+      setTokenCopied(false);
 
       if (isAddingNew) {
         const nextLetter = 'D';
         setNewName(`Petak ${nextLetter}`);
-        setNewVariety('Sorgum Super 1');
+        setNewVariety('Varietas Baru');
         setNewRows('Baris 37–48');
-        setNewSensorId(`SN-SORGUM-${nextLetter}04`);
-        setNewEndpoint(`https://api.iot-sorgum.id/v1/sensors/petak-${nextLetter.toLowerCase()}`);
+        setNewSensorId(`SN-KEBUN-${nextLetter}04`);
+        setNewEndpoint(`https://api.kebunpintar.id/v1/sensors/petak-${nextLetter.toLowerCase()}`);
         setNewToken(`tok_lora_${nextLetter.toLowerCase()}04_sec44z`);
         setNewMoisture(35);
       } else if (isPump) {
@@ -85,7 +98,7 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
         setTokenInput(pumpApiToken);
       } else if (petak) {
         setEndpointInput(
-          petak.apiEndpoint || `https://api.iot-sorgum.id/v1/sensors/${petak.id}`
+          petak.apiEndpoint || `https://api.kebunpintar.id/v1/sensors/${petak.id}`
         );
         setTokenInput(
           petak.apiToken || `tok_lora_${petak.id.replace('petak-', '')}_sec88`
@@ -95,6 +108,38 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
   }, [isOpen, petak, isPump, isAddingNew, pumpApiEndpoint, pumpApiToken]);
 
   if (!isOpen) return null;
+
+  const handleRotateToken = async () => {
+    if (!petak) return;
+    setIsRotating(true);
+    setRotateError(null);
+    setRotateResult(null);
+    setTokenCopied(false);
+    const res = await rotateDeviceToken(petak.id);
+    if (res.ok && res.deviceToken) {
+      setRotateResult({ deviceUid: res.deviceUid, deviceToken: res.deviceToken });
+      setTokenInput(res.deviceToken);
+      setShowToken(true);
+    } else {
+      setRotateError(
+        res.error ?? 'Gagal mengganti token. Pastikan Anda sudah masuk ke akun kebun.'
+      );
+    }
+    setIsRotating(false);
+  };
+
+  const handleCopyToken = async () => {
+    if (!rotateResult) return;
+    const text = [rotateResult.deviceUid, rotateResult.deviceToken]
+      .filter((v): v is string => typeof v === 'string' && v !== '')
+      .join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      setTokenCopied(true);
+    } catch {
+      setRotateError('Gagal menyalin otomatis. Salin token secara manual.');
+    }
+  };
 
   const handleTestPing = () => {
     setIsTestingPing(true);
@@ -112,7 +157,7 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
       const createdPetak: PetakData = {
         id: `petak-${Date.now()}`,
         name: newName.trim(),
-        variety: newVariety.trim() || 'Sorgum Varietas Baru',
+        variety: newVariety.trim() || 'Varietas Baru',
         rows: newRows.trim() || 'Baris Baru',
         moisture: Number(newMoisture) || 35,
         lastWatered: 'Baru ditambahkan',
@@ -122,7 +167,7 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
         sensorId: newSensorId.trim() || `SN-${Date.now().toString().slice(-6)}`,
         hardwareModel: 'ESP32-LoRa-Moisture Pro v2',
         temperature: 30.2,
-        apiEndpoint: newEndpoint.trim() || 'https://api.iot-sorgum.id/v1/sensors/new',
+        apiEndpoint: newEndpoint.trim() || 'https://api.kebunpintar.id/v1/sensors/new',
         apiToken: newToken.trim() || 'tok_new_device',
       };
       if (onAddNewDevice) onAddNewDevice(createdPetak);
@@ -190,6 +235,23 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
             </div>
           )}
 
+          {isScannerOpen && (
+            <DeviceScanOverlay
+              onClose={() => setIsScannerOpen(false)}
+              onResult={(raw) => {
+                let value = raw;
+                try {
+                  const parsed = JSON.parse(raw);
+                  value = parsed.sensorId || parsed.deviceUid || parsed.uid || parsed.serial || raw;
+                } catch {
+                  /* bukan JSON: pakai teks apa adanya */
+                }
+                setNewSensorId(String(value).trim().slice(0, 64));
+                setIsScannerOpen(false);
+              }}
+            />
+          )}
+
           {isAddingNew ? (
             /* Form: Add New Device */
             <form onSubmit={handleSave} className="space-y-3">
@@ -216,7 +278,7 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
                     type="text"
                     value={newVariety}
                     onChange={(e) => setNewVariety(e.target.value)}
-                    placeholder="Sorgum Super 1"
+                    placeholder="Mis. Cabai Rawit"
                     className="w-full bg-[#f8faf8] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] rounded-xl px-3 py-2 text-xs font-semibold text-[#1a1c1e] dark:text-[#eff1ef]"
                   />
                 </div>
@@ -236,13 +298,25 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
 
               <div>
                 <label className="text-[11px] font-bold text-[#5a6167] dark:text-[#9aa399] block mb-1">
-                  Nomor Seri Hardware (Sensor ID)
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-[11px] font-bold text-[#5a6167] dark:text-[#9aa399]">
+                    Nomor Seri Hardware (Sensor ID)
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setIsScannerOpen(true)}
+                    className="flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#e8f5e9] dark:bg-[#1b3d22] text-[#1b5e20] dark:text-[#81c784] text-[10.5px] font-bold hover:bg-[#c8e6c9] transition-colors cursor-pointer"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    <span>Scan</span>
+                  </button>
+                </div>
                 </label>
                 <input
                   type="text"
                   value={newSensorId}
                   onChange={(e) => setNewSensorId(e.target.value)}
-                  placeholder="SN-SORGUM-D04"
+                  placeholder="SN-KEBUN-D04"
                   className="w-full bg-[#f8faf8] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] rounded-xl px-3 py-2 text-xs font-mono text-[#1a1c1e] dark:text-[#eff1ef]"
                 />
               </div>
@@ -257,7 +331,7 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
                   required
                   value={newEndpoint}
                   onChange={(e) => setNewEndpoint(e.target.value)}
-                  placeholder="https://api.iot-sorgum.id/v1/sensors/petak-d"
+                  placeholder="https://api.kebunpintar.id/v1/sensors/petak-d"
                   className="w-full bg-[#f8faf8] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] rounded-xl px-3 py-2 text-xs font-mono text-[#1a1c1e] dark:text-[#eff1ef] focus:outline-none focus:border-[#1b5e20]"
                 />
               </div>
@@ -355,7 +429,7 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
                   required
                   value={endpointInput}
                   onChange={(e) => setEndpointInput(e.target.value)}
-                  placeholder="https://api.iot-sorgum.id/v1/sensors/petak-x"
+                  placeholder="https://api.kebunpintar.id/v1/sensors/petak-x"
                   className="w-full bg-[#f8faf8] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] rounded-xl px-3 py-2 text-xs font-mono text-[#1a1c1e] dark:text-[#eff1ef] focus:outline-none focus:border-[#1b5e20]"
                 />
                 <span className="text-[10px] text-[#5a6167] dark:text-[#9aa399] mt-0.5 block">
@@ -387,6 +461,48 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
                   </button>
                 </div>
               </div>
+
+              {/* Ganti token perangkat: token lama langsung mati, token baru tampil sekali */}
+              {!isPump && petak && (
+                <div className="space-y-2">
+                  <button
+                    type="button"
+                    onClick={() => void handleRotateToken()}
+                    disabled={isRotating}
+                    className="py-1.5 px-3 rounded-xl border border-amber-600 text-amber-700 dark:text-amber-300 font-bold text-xs flex items-center gap-1.5 hover:bg-amber-50 dark:hover:bg-[#3a2f10] transition-colors disabled:opacity-50 cursor-pointer"
+                  >
+                    <Key className="w-3.5 h-3.5" />
+                    <span>{isRotating ? 'Mengganti token...' : 'Ganti Token'}</span>
+                  </button>
+
+                  {rotateResult && (
+                    <div className="p-2.5 rounded-xl bg-[#f5f7f5] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] space-y-1.5">
+                      <div className="font-mono text-[11px] break-all text-[#1a1c1e] dark:text-[#eff1ef] space-y-0.5">
+                        {rotateResult.deviceUid && <div>UID: {rotateResult.deviceUid}</div>}
+                        <div>Token: {rotateResult.deviceToken}</div>
+                      </div>
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-[10px] leading-snug text-[#b71c1c] dark:text-red-400">
+                          Token lama langsung mati. Simpan sekarang — hanya tampil sekali.
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyToken()}
+                          className="shrink-0 px-2 py-1 rounded-lg bg-[#1b5e20] text-white text-[10.5px] font-bold hover:bg-[#102f15] transition-colors cursor-pointer"
+                        >
+                          {tokenCopied ? 'Tersalin' : 'Salin'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {rotateError && (
+                    <p className="text-[11px] font-semibold text-[#b71c1c] dark:text-red-400">
+                      {rotateError}
+                    </p>
+                  )}
+                </div>
+              )}
 
               {/* Interval & Testing row */}
               <div className="flex items-center justify-between pt-1">

@@ -10,6 +10,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { TabType } from '../types';
+import { isTabVisible } from '../utils/slug';
 
 interface DesktopSidebarProps {
   currentTab: TabType;
@@ -53,7 +54,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
         </div>
         <div className="min-w-0">
           <p className="text-[15px] font-extrabold text-[#1a1c1e] dark:text-[#eff1ef] leading-tight truncate">
-            Kebun Sorgum
+            Kebun Saya
           </p>
           <p className="text-[11px] text-[#5a6167] dark:text-[#9aa399] mt-0.5 flex items-center gap-1.5">
             <span className="relative flex w-1.5 h-1.5">
@@ -77,7 +78,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
         <span>Beranda</span>
       </button>
 
-      <button
+      {isTabVisible('siram') && (<button
         onClick={() => onSelectTab('siram')}
         className={itemClass(currentTab === 'siram' && !showAllLogs)}
       >
@@ -88,7 +89,7 @@ export const DesktopSidebar: React.FC<DesktopSidebarProps> = ({
             {urgentCount}
           </span>
         )}
-      </button>
+      </button>)}
 
       <button
         onClick={() => onSelectTab('riwayat')}

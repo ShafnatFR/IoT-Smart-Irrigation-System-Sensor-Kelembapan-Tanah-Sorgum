@@ -21,7 +21,6 @@ export interface WaterLog {
   timestamp: number;
   durationMinutes: number;
   mode: 'Otomatis' | 'Siram Sendiri';
-  pattern: 'Tetes Pelan' | 'Embun Halus' | 'Semprot Biasa' | 'Atur Sendiri';
 }
 
 export interface MoistureHistoryPoint {
@@ -59,15 +58,6 @@ export function evaluateMoistureStatus(moisture: number, threshold = 30): {
       isAlert: false,
     };
   }
-}
-
-export function calculateEstimatedWater(durationMinutes: number, pattern: string): number {
-  let rateLitersPerMinute = 2.0; // default for Tetes Pelan
-  if (pattern.includes('Embun')) rateLitersPerMinute = 1.2;
-  if (pattern.includes('Semprot')) rateLitersPerMinute = 3.5;
-  if (pattern.includes('Atur')) rateLitersPerMinute = 2.5;
-
-  return Math.round(durationMinutes * rateLitersPerMinute * 10) / 10;
 }
 
 export function filterLogs(

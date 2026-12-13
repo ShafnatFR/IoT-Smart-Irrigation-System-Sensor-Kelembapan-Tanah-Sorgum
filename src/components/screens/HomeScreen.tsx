@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Sun,
   CloudSun,
@@ -10,7 +10,17 @@ import {
   Gauge,
   ChevronRight,
 } from 'lucide-react';
+import {
+  fetchWeather,
+  loadLocation,
+  type FarmLocation,
+  type HourlyForecast,
+  type WeatherNow,
+  type WeatherIcon,
+} from '../../utils/weather';
+import { LocationBar } from '../LocationBar';
 import { PetakData, WaterLogEntry } from '../../types';
+import { fetchPetakMoisture } from '../../utils/dataApi';
 
 interface HomeScreenProps {
   petaks: PetakData[];
@@ -21,16 +31,7 @@ interface HomeScreenProps {
   onViewAllLogs: () => void;
 }
 
-interface HourlyForecast {
-  time: string;
-  temp: number;
-  condition: string;
-  icon: 'sun' | 'cloud-sun' | 'cloud-rain';
-  rainChance: number;
-  humidity: number;
-}
-
-const HOURLY_DATA: HourlyForecast[] = [
+const FALLBACK_HOURLY: HourlyForecast[] = [
   { time: 'Sekarang', temp: 31, condition: 'Cerah', icon: 'sun', rainChance: 10, humidity: 55 },
   { time: '13:00', temp: 33, condition: 'Panas Terik', icon: 'sun', rainChance: 5, humidity: 48 },
   { time: '14:00', temp: 33, condition: 'Panas', icon: 'sun', rainChance: 10, humidity: 50 },
@@ -50,9 +51,52 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 }) => {
   const [selectedHour, setSelectedHour] = useState<number>(0);
 
-  const activeHourly = HOURLY_DATA[selectedHour];
+  const [weather, setWeather] = useState<WeatherNow | null>(null);
+  const [location, setLocation] = useState<FarmLocation>(() => loadLocation());
 
-  const renderWeatherIcon = (icon: 'sun' | 'cloud-sun' | 'cloud-rain', sizeClass = 'w-5 h-5') => {
+  // State untuk kelembapan real dari API (override data contoh)
+  const [realMoisture, setRealMoisture] = useState<Record<string, number>>({});
+  const [moistureLoaded, setMoistureLoaded] = useState(false);
+
+  // Cuaca live Open-Meteo; kalau offline/gagal tetap pakai FALLBACK_HOURLY
+  useEffect(() => {
+    let alive = true;
+    const load = () => {
+      fetchWeather(location)
+        .then((data) => {
+          if (alive) setWeather(data);
+        })
+        .catch(() => {
+          /* diamkan: data contoh tetap ditampilkan */
+        });
+    };
+    load();
+    const id = setInterval(load, 15 * 60 * 1000);
+    return () => {
+      alive = false;
+      clearInterval(id);
+    };
+  }, [location]);
+
+  // Ambil kelembapan terakhir nyata setelah petaks dimuat
+  useEffect(() => {
+    if (petaks.length === 0) return;
+    let alive = true;
+    fetchPetakMoisture(petaks.map((p) => p.id)).then((map) => {
+      if (alive) {
+        setRealMoisture(map);
+        setMoistureLoaded(true);
+      }
+    });
+    return () => {
+      alive = false;
+    };
+  }, [petaks]);
+
+  const hourly = weather?.hourly?.length ? weather.hourly : FALLBACK_HOURLY;
+  const activeHourly = hourly[Math.min(selectedHour, hourly.length - 1)];
+
+  const renderWeatherIcon = (icon: WeatherIcon, sizeClass = 'w-5 h-5') => {
     switch (icon) {
       case 'cloud-sun':
         return <CloudSun className={`${sizeClass} text-amber-500`} />;
@@ -62,6 +106,17 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         return <Sun className={`${sizeClass} text-amber-500 animate-[spin_20s_linear_infinite]`} />;
     }
   };
+
+  // Helper: ambil moisture (real jika ada, fallback ke prop petak)
+  const getMoisture = (petakId: string, fallback: number) => {
+    if (moistureLoaded && realMoisture[petakId] !== undefined) {
+      return realMoisture[petakId];
+    }
+    return fallback;
+  };
+
+  // Helper: cek apakah pakai data nyata untuk badge "Data nyata"
+  const isUsingRealData = (petakId: string) => moistureLoaded && realMoisture[petakId] !== undefined;
 
   return (
     <div className="space-y-4 md:space-y-6 pb-20 md:pb-6 pt-1 md:pt-2">
@@ -79,8 +134,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             <span className="font-extrabold text-[#1a1c1e] dark:text-[#eff1ef] text-base">
               {activeHourly.temp}°C
             </span>
+            <span
+              className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full ${
+                weather
+                  ? 'bg-[#e8f5e9] dark:bg-[#1b3d22] text-[#1b5e20] dark:text-[#81c784]'
+                  : 'bg-[#f1f3f1] dark:bg-[#252a27] text-[#5a6167] dark:text-[#9aa399]'
+              }`}
+            >
+              {weather ? 'Live' : 'Perkiraan'}
+            </span>
           </div>
         </div>
+
+        <LocationBar variant="compact" current={location} onSaved={setLocation} />
 
         {/* Agritech Field Telemetry Metrics row — tablet/desktop saja */}
         <div className="hidden md:grid grid-cols-3 gap-2 py-2 px-3 rounded-xl bg-[#f8faf8] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] text-xs">
@@ -98,7 +164,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <Wind className="w-3 h-3 text-teal-600" /> Angin
             </span>
             <span className="font-bold text-[#1a1c1e] dark:text-[#eff1ef] mt-0.5">
-              9 km/j (Timur)
+              {weather ? `${Math.round(weather.windKmh)} km/j (${weather.windDir})` : '9 km/j (Timur)'}
             </span>
           </div>
 
@@ -107,7 +173,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <Gauge className="w-3 h-3 text-amber-600" /> Penguapan
             </span>
             <span className="font-bold text-[#1a1c1e] dark:text-[#eff1ef] mt-0.5">
-              4.1 mm/hari
+              {weather ? `${weather.et0.toFixed(1)} mm/hari` : '4.1 mm/hari'}
             </span>
           </div>
         </div>
@@ -119,12 +185,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               Prediksi Cuaca Per Jam
             </span>
             <span className="text-[10.5px] text-[#5a6167] dark:text-[#9aa399] md:hidden">
-              Geser untuk melihat ➔
+              Geser untuk melihat →
             </span>
           </div>
 
           <div className="flex md:grid md:grid-cols-[repeat(auto-fit,minmax(60px,1fr))] gap-2 overflow-x-auto md:overflow-visible pb-1 scrollbar-none -mx-1 px-1">
-            {HOURLY_DATA.map((item, idx) => {
+            {hourly.map((item, idx) => {
               const isSelected = selectedHour === idx;
               return (
                 <button
@@ -168,14 +234,24 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
         <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#c7ecc5] dark:bg-[#1b4322] text-[#022109] dark:text-[#91d78a] text-[11px] font-semibold">
           <span className="w-2 h-2 rounded-full bg-[#1b5e20] dark:bg-[#81c784] animate-pulse" />
-          <span>3 Petak Terpantau</span>
+          <span>{petaks.length} Petak Terpantau</span>
         </div>
       </div>
 
       {/* Zone Cards */}
       <div className="space-y-3.5 md:space-y-0 md:grid md:grid-cols-[repeat(auto-fit,minmax(270px,1fr))] md:gap-4 md:items-stretch items-stretch">
+        {petaks.length === 0 && (
+          <div className="rounded-2xl border border-dashed border-[#c8d6c8] dark:border-[#33503a] bg-white dark:bg-[#1a231c] px-5 py-8 text-center md:col-span-full">
+            <p className="text-[13.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">Belum ada alat terdaftar</p>
+            <p className="text-[12px] text-[#5a6167] dark:text-[#9aa399] mt-1 leading-snug">
+              Tambahkan alat IoT di menu Pengaturan supaya petak dan kelembapan tanahnya muncul di sini.
+            </p>
+          </div>
+        )}
         {petaks.map((petak) => {
-          const isDry = petak.moisture < 30;
+          const moisture = getMoisture(petak.id, petak.moisture);
+          const isDry = moisture < 30;
+          const usingReal = isUsingRealData(petak.id);
 
           if (isDry) {
             // Critical dry card with red border and red button
@@ -204,15 +280,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 {/* Big moisture metric */}
                 <div className="flex items-baseline gap-2 pt-1">
                   <span className="text-[34px] font-extrabold text-[#b71c1c] dark:text-[#ef4444] tracking-tight leading-none">
-                    {petak.moisture}%
+                    {moisture}%
                   </span>
+                  {usingReal && (
+                    <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#e8f5e9] dark:bg-[#1b3d22] text-[#1b5e20] dark:text-[#81c784]">
+                      Data nyata
+                    </span>
+                  )}
                 </div>
 
                 {/* Progress bar */}
                 <div className="w-full bg-[#f2f4f2] dark:bg-[#2c332e] rounded-full h-2 overflow-hidden">
                   <div
                     className="bg-[#b71c1c] h-2 rounded-full transition-all duration-500"
-                    style={{ width: `${Math.min(100, petak.moisture)}%` }}
+                    style={{ width: `${Math.min(100, moisture)}%` }}
                   />
                 </div>
 
@@ -229,7 +310,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           }
 
           // Normal healthy cards
-          const isFresh = petak.moisture > 40;
+          const isFresh = moisture > 40;
 
           return (
             <div
@@ -254,15 +335,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               {/* Moisture metric */}
               <div className="flex items-baseline gap-2 pt-0.5">
                 <span className="text-[34px] font-extrabold text-[#1b5e20] dark:text-[#81c784] tracking-tight leading-none">
-                  {petak.moisture}%
+                  {moisture}%
                 </span>
+                {usingReal && (
+                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#e8f5e9] dark:bg-[#1b3d22] text-[#1b5e20] dark:text-[#81c784]">
+                    Data nyata
+                  </span>
+                )}
               </div>
 
               {/* Progress bar */}
               <div className="w-full bg-[#f2f4f2] dark:bg-[#2c332e] rounded-full h-2 overflow-hidden">
                 <div
                   className="bg-[#1b5e20] h-2 rounded-full transition-all duration-500"
-                  style={{ width: `${Math.min(100, petak.moisture)}%` }}
+                  style={{ width: `${Math.min(100, moisture)}%` }}
                 />
               </div>
             </div>
@@ -296,7 +382,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <tr className="text-[#5a6167] dark:text-[#9aa399] text-[10.5px] md:text-[11.5px] uppercase tracking-wide">
                 <th className="font-bold px-4 md:px-6 py-2.5">Petak</th>
                 <th className="font-bold px-4 md:px-6 py-2.5">Waktu</th>
-                <th className="font-bold px-4 md:px-6 py-2.5">Pola</th>
                 <th className="font-bold px-4 md:px-6 py-2.5 text-right">Durasi</th>
                 <th className="font-bold px-4 md:px-6 py-2.5 text-right">Mode</th>
               </tr>
@@ -319,9 +404,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     </td>
                     <td className="px-4 md:px-6 py-3 text-[#41493e] dark:text-[#c4e9c2] whitespace-nowrap">
                       {log.shortDate}
-                    </td>
-                    <td className="px-4 md:px-6 py-3 text-[#41493e] dark:text-[#c4e9c2]">
-                      {log.pattern}
                     </td>
                     <td className="px-4 md:px-6 py-3 text-right font-bold text-[#1a1c1e] dark:text-[#eff1ef] whitespace-nowrap">
                       {log.durationMinutes} mnt

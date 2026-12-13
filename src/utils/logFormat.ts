@@ -1,15 +1,4 @@
-import { WateringPattern } from '../types';
-
 // Label ringkas agar tabel catatan tidak penuh teks.
-// Dipakai di halaman Semua Catatan & tabel ringkas Riwayat.
-export const SHORT_PATTERN: Record<string, string> = {
-  'Mode Kabut (Mist / Embun)': 'Kabut',
-  'Mode Menyebar / Melebar (Wide / Spread)': 'Menyebar',
-  'Mode Rotasi 360 Derajat': 'Rotasi 360°',
-  'Mode Fokus / Lurus / Jet (Stream)': 'Fokus / Jet',
-};
-
-export const shortPattern = (p: WateringPattern | string) => SHORT_PATTERN[p] ?? p;
 export const shortTime = (t: string) => t.replace(/^Pukul\s+/, '');
 
 // Nama hari Indonesia dari tanggal (data 2024); di luar Hari Ini/Kemarin tampil nama hari

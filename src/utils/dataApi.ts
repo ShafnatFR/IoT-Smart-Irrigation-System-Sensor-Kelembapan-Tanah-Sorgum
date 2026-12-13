@@ -1,0 +1,216 @@
+/**
+ * API data layer untuk frontend Kebun Pintar.
+ * Semua fetch pakai credentials: 'include' + AbortSignal.timeout(8000).
+ * Gagal/non-JSON → null / {} agar UI bisa fallback ke data contoh.
+ */
+
+export interface ApiReading {
+  t: string;
+  moisture: number;
+  temperature?: number | null;
+  humidity?: number | null;
+}
+
+/** Batas atas jam yang dilayani server (validasi 1..168). */
+export const MAX_READING_HOURS = 168;
+
+/** Bentuk mentah satu baris readings dari server. */
+interface RawReading {
+  t?: unknown;
+  recorded_at?: unknown;
+  moisture?: unknown;
+  temperature?: unknown;
+  humidity?: unknown;
+}
+
+const numOrNull = (v: unknown): number | null => {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  // pg numeric dikirim sebagai string ("22.50")
+  if (typeof v === 'string' && v.trim() !== '') {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+};
+
+/**
+ * Ambil bacaan sensor untuk satu petak dalam rentang jam terakhir.
+ * @param petakId ID petak (encodeURIComponent dipakai di URL)
+ * @param hours   jam ke belakang (default 24, dijepit 1..168)
+ * @returns array ApiReading urut NAIK (terlama → terbaru), [] kalau sukses tapi kosong,
+ *          null kalau gagal/non-JSON
+ */
+export async function fetchReadings(
+  petakId: string,
+  hours = 24
+): Promise<ApiReading[] | null> {
+  try {
+    const safeHours = Math.min(MAX_READING_HOURS, Math.max(1, Math.round(hours) || 1));
+    const url = `/api/petaks/${encodeURIComponent(petakId)}/readings?hours=${safeHours}`;
+    const signal = AbortSignal.timeout(8000);
+    const res = await fetch(url, { credentials: 'include', signal });
+    const type = res.headers.get('content-type') ?? '';
+    if (!type.includes('application/json')) return null;
+    if (!res.ok) return null;
+    const data = await res.json();
+    const raw: RawReading[] = Array.isArray(data?.readings) ? data.readings : [];
+    const readings: ApiReading[] = [];
+    for (const item of raw) {
+      if (!item || typeof item !== 'object') continue;
+      const moisture = numOrNull(item.moisture);
+      if (moisture === null) continue; // buang baris tanpa moisture angka
+      // kontrak server: recorded_at; klien lama: t
+      const tRaw = typeof item.t === 'string' && item.t ? item.t : item.recorded_at;
+      if (typeof tRaw !== 'string' || !tRaw) continue;
+      if (Number.isNaN(new Date(tRaw).getTime())) continue; // tanggal tidak valid
+      readings.push({
+        t: tRaw,
+        moisture,
+        temperature: numOrNull(item.temperature),
+        humidity: numOrNull(item.humidity),
+      });
+    }
+    // server sudah mengirim naik, tapi jangan bergantung: urutkan sendiri
+    readings.sort((a, b) => new Date(a.t).getTime() - new Date(b.t).getTime());
+    return readings;
+  } catch {
+    return null;
+  }
+}
+
+/** Batas durasi penyiraman yang diterima server (menit). */
+export const MIN_WATER_MINUTES = 5;
+export const MAX_WATER_MINUTES = 60;
+
+/** Ambil `error` (string) dari body JSON server, kalau ada. */
+const readError = (data: unknown): string | undefined => {
+  if (!data || typeof data !== 'object') return undefined;
+  const err = (data as { error?: unknown }).error;
+  return typeof err === 'string' && err.trim() ? err.trim() : undefined;
+};
+
+/** Ambil field string dari body JSON server, kalau ada. */
+const readString = (data: unknown, key: string): string | undefined => {
+  if (!data || typeof data !== 'object') return undefined;
+  const value = (data as Record<string, unknown>)[key];
+  return typeof value === 'string' && value ? value : undefined;
+};
+
+/**
+ * POST JSON ke server. Gagal jaringan / non-JSON / body rusak → `{res:null,data:null}`
+ * supaya pemanggil bisa fallback ke mode lokal tanpa pesan error.
+ */
+const postJson = async (
+  url: string,
+  body?: unknown
+): Promise<{ res: Response | null; data: unknown }> => {
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      signal: AbortSignal.timeout(8000),
+    });
+    const type = res.headers.get('content-type') ?? '';
+    if (!type.includes('application/json')) return { res: null, data: null };
+    try {
+      return { res, data: await res.json() };
+    } catch {
+      return { res: null, data: null };
+    }
+  } catch {
+    return { res: null, data: null };
+  }
+};
+
+/**
+ * Mulai penyiraman di server (butuh sesi login).
+ * `error` hanya diisi kalau server benar-benar menjawab JSON non-2xx (mis. 409 sesi aktif);
+ * gagal jaringan / belum login → `{ok:false}` tanpa `error`, UI lanjut mode lokal.
+ */
+export async function startWatering(
+  petakId: string,
+  durationMinutes: number
+): Promise<{ ok: boolean; error?: string; commandId?: string }> {
+  const raw = Math.round(durationMinutes);
+  const duration = Math.min(
+    MAX_WATER_MINUTES,
+    Math.max(MIN_WATER_MINUTES, Number.isFinite(raw) ? raw : MIN_WATER_MINUTES)
+  );
+  const { res, data } = await postJson(
+    `/api/petaks/${encodeURIComponent(petakId)}/water`,
+    { action: 'start', duration_min: duration }
+  );
+  if (!res) return { ok: false };
+  if (!res.ok) return { ok: false, error: readError(data) ?? `Server menolak (${res.status})` };
+  return { ok: true, commandId: readString(data, 'command_id') };
+}
+
+/**
+ * Hentikan penyiraman. `cancelled` terisi kalau perintah masih antre dan dibatalkan.
+ */
+export async function stopWatering(
+  petakId: string
+): Promise<{ ok: boolean; error?: string; cancelled?: number }> {
+  const { res, data } = await postJson(
+    `/api/petaks/${encodeURIComponent(petakId)}/water`,
+    { action: 'stop' }
+  );
+  if (!res) return { ok: false };
+  if (!res.ok) return { ok: false, error: readError(data) ?? `Server menolak (${res.status})` };
+  const cancelled = data && typeof data === 'object' ? (data as { cancelled?: unknown }).cancelled : undefined;
+  return {
+    ok: true,
+    cancelled: typeof cancelled === 'number' ? cancelled : undefined,
+  };
+}
+
+/**
+ * Ganti token perangkat petak. Token baru hanya ditampilkan sekali oleh server.
+ */
+export async function rotateDeviceToken(
+  petakId: string
+): Promise<{ ok: boolean; error?: string; deviceUid?: string; deviceToken?: string }> {
+  const { res, data } = await postJson(
+    `/api/petaks/${encodeURIComponent(petakId)}/rotate`
+  );
+  if (!res) return { ok: false };
+  if (!res.ok) return { ok: false, error: readError(data) ?? `Server menolak (${res.status})` };
+  const deviceUid = readString(data, 'deviceUid');
+  const deviceToken = readString(data, 'deviceToken');
+  if (!deviceToken) {
+    return { ok: false, error: 'Server tidak mengirim token baru.', deviceUid };
+  }
+  return { ok: true, deviceUid, deviceToken };
+}
+
+/**
+ * Ambil kelembapan terakhir (1 jam) untuk banyak petak secara paralel.
+ * Dibatasi maks 10 petak sekaligus.
+ * @returns Record<petakId, moisture> — petak tanpa data tidak masuk objek.
+ * Gagal total → {}.
+ */
+export async function fetchPetakMoisture(
+  petakIds: string[]
+): Promise<Record<string, number>> {
+  const limitedIds = petakIds.slice(0, 10);
+  try {
+    const results = await Promise.all(
+      limitedIds.map(async (id) => {
+        const readings = await fetchReadings(id, 1);
+        if (!readings || readings.length === 0) return null;
+        // ambil moisture terakhir (fetchReadings sudah urut naik by t)
+        const last = readings[readings.length - 1];
+        return { id, moisture: last.moisture };
+      })
+    );
+    const map: Record<string, number> = {};
+    for (const r of results) {
+      if (r) map[r.id] = r.moisture;
+    }
+    return map;
+  } catch {
+    return {};
+  }
+}

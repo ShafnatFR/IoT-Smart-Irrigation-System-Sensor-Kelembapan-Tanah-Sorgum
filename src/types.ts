@@ -15,16 +15,6 @@ export interface PetakData {
   apiToken?: string;
 }
 
-export type WateringPattern =
-  | 'Mode Kabut (Mist / Embun)'
-  | 'Mode Fokus / Lurus / Jet (Stream)'
-  | 'Mode Menyebar / Melebar (Wide / Spread)'
-  | 'Mode Rotasi 360 Derajat'
-  | 'Tetes Pelan'
-  | 'Embun Halus'
-  | 'Semprot Biasa'
-  | 'Atur Sendiri';
-
 export interface WaterLogEntry {
   id: string;
   petakId: string;
@@ -35,7 +25,6 @@ export interface WaterLogEntry {
   shortDate: string; // e.g., "28 Okt, 06.00 Pagi"
   durationMinutes: number;
   mode: 'Otomatis' | 'Siram Sendiri';
-  pattern: WateringPattern;
   waterVolumeLiters: number;
 }
 
@@ -58,6 +47,8 @@ export interface SettingsState {
   lastPingMs: number;
   pumpApiEndpoint?: string;
   pumpApiToken?: string;
+  // Tampilan halaman riwayat: grafik (lama) atau tabel
+  riwayatTampilan: 'grafik' | 'tabel';
 }
 
-export type TabType = 'beranda' | 'siram' | 'riwayat' | 'pengaturan';
+export type TabType = 'beranda' | 'siram' | 'riwayat' | 'pengaturan' | 'admin';

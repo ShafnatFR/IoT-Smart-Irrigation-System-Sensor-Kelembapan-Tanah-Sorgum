@@ -1,30 +1,23 @@
 import React, { useState } from 'react';
 import {
   ChevronRight,
-  Battery,
-  Wifi,
   Fan,
   Radio,
-  Copy,
-  Eye,
-  EyeOff,
-  Activity,
+  PlusCircle,
   Check,
-  Save,
   RotateCcw,
   MessageSquare,
   Send,
   Sun,
   Moon,
   Sliders,
-  PlusCircle,
   Globe,
   Key,
 } from 'lucide-react';
+import { LocationBar } from '../LocationBar';
 import { PetakData, SettingsState } from '../../types';
 
 interface SettingsScreenProps {
-  petaks: PetakData[];
   settings: SettingsState;
   onUpdateSettings: (newSettings: Partial<SettingsState>) => void;
   onResetSettings: () => void;
@@ -37,7 +30,6 @@ interface SettingsScreenProps {
 }
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
-  petaks,
   settings,
   onUpdateSettings,
   onResetSettings,
@@ -48,26 +40,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   fontSizePercent,
   onFontSizeChange,
 }) => {
-  const [showPassword, setShowPassword] = useState(false);
-  const [copiedUrl, setCopiedUrl] = useState(false);
-  const [isPinging, setIsPinging] = useState(false);
   const [phoneInput, setPhoneInput] = useState(settings.whatsappNumber);
   const [phoneSavedToast, setPhoneSavedToast] = useState(false);
-  const [saveToast, setSaveToast] = useState(false);
-
-  const handleCopyApiUrl = () => {
-    navigator.clipboard.writeText(settings.apiUrl);
-    setCopiedUrl(true);
-    setTimeout(() => setCopiedUrl(false), 2000);
-  };
-
-  const handleCheckConnection = () => {
-    setIsPinging(true);
-    setTimeout(() => {
-      setIsPinging(false);
-      onUpdateSettings({ isDeviceConnected: true, lastPingMs: Math.floor(32 + Math.random() * 15) });
-    }, 800);
-  };
 
   const handleSavePhone = () => {
     onUpdateSettings({ whatsappNumber: phoneInput });
@@ -75,92 +49,31 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     setTimeout(() => setPhoneSavedToast(false), 2500);
   };
 
-  const handleSaveAll = () => {
-    onUpdateSettings({ whatsappNumber: phoneInput });
-    setSaveToast(true);
-    setTimeout(() => setSaveToast(false), 3000);
-  };
 
   return (
     <div className="space-y-5 pb-20 md:pb-6 pt-1 md:pt-2">
-      {/* Toast notifications */}
-      {saveToast && (
-        <div className="fixed top-14 left-1/2 -translate-x-1/2 z-50 bg-[#1b5e20] text-white px-4 py-2 rounded-xl text-xs font-bold shadow-lg flex items-center gap-2 animate-in fade-in slide-in-from-top-2">
-          <Check className="w-4 h-4" />
-          <span>Pengaturan Kebun Berhasil Disimpan!</span>
-        </div>
-      )}
+      {/* Section 0: Lokasi Kebun (dipakai cuaca live) */}
+      <div className="space-y-2.5">
+        <LocationBar variant="full" />
+      </div>
 
-      {/* Section 1: Alat-Alat di Kebun */}
+      {/* Section 1: Koneksi IoT Penyiraman */}
       <div className="space-y-2.5 md:grid md:grid-cols-2 md:gap-4 md:space-y-0 md:items-start">
         <div className="md:col-span-2 flex items-center justify-between gap-2 px-1">
           <div className="flex items-center gap-2">
             <Radio className="w-4 h-4 text-[#1b5e20] dark:text-[#81c784]" />
             <h2 className="text-[14.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
-              Alat-Alat di Kebun
+              Koneksi IoT Penyiraman
             </h2>
             <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#c7ecc5] dark:bg-[#1b4322] text-[#022109] dark:text-[#91d78a] text-[11px] font-semibold">
               <span className="w-2 h-2 rounded-full bg-[#1b5e20] dark:bg-[#81c784]" />
               <span>Semua Normal</span>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => onOpenDeviceModal(undefined, false, true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border-2 border-dashed border-[#1b5e20] dark:border-[#81c784] text-[#1b5e20] dark:text-[#81c784] hover:bg-[#e8f5e9]/70 dark:hover:bg-[#1b3d22]/30 font-bold text-[11px] transition-all cursor-pointer shrink-0"
-          >
-            <PlusCircle className="w-3.5 h-3.5" />
-            <span>+ Tambah Alat</span>
-          </button>
         </div>
 
         {/* List of hardware */}
         <div className="md:col-span-2 grid md:grid-cols-2 gap-2 md:gap-3">
-          {/* Sensors A, B, C, etc. */}
-          {petaks.map((petak) => (
-            <button
-              key={petak.id}
-              onClick={() => onOpenDeviceModal(petak, false, false)}
-              className="w-full bg-white dark:bg-[#1e2220] rounded-2xl p-3 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs flex items-center justify-between hover:border-[#1b5e20] transition-colors text-left cursor-pointer group"
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-[#f2f4f2] dark:bg-[#252a27] text-[#1b5e20] dark:text-[#81c784] flex items-center justify-center shrink-0">
-                  <Radio className="w-5 h-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-[13.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
-                      Pencatat Tanah {petak.name}
-                    </span>
-                    <span className="px-1.5 py-0.2 rounded-md bg-[#1b5e20] text-white text-[9px] font-bold">
-                      • Aktif
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-3 text-[11px] text-[#5a6167] dark:text-[#9aa399] mt-0.5">
-                    <span className="flex items-center gap-1">
-                      <Battery className="w-3.5 h-3.5 text-[#1b5e20]" />
-                      Baterai {petak.battery}%
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Wifi className="w-3 h-3 text-blue-500" />
-                      Sambungan {petak.signalStrength}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-1 text-[10px] text-[#1b5e20] dark:text-[#81c784] font-semibold mt-1">
-                    <Globe className="w-3 h-3" />
-                    <span className="truncate max-w-[200px]">
-                      {petak.apiEndpoint ? petak.apiEndpoint.replace('https://', '') : 'Klik untuk isi akses API'}
-                    </span>
-                  </div>
-                </div>
-              </div>
-              <div className="flex items-center gap-1 text-[#5a6167] group-hover:text-[#1b5e20]">
-                <span className="text-[10px] font-bold hidden sm:inline">Atur API</span>
-                <ChevronRight className="w-4 h-4" />
-              </div>
-            </button>
-          ))}
-
           {/* Mesin Air Kebun */}
           <button
             onClick={() => onOpenDeviceModal(undefined, true, false)}
@@ -195,6 +108,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
               <ChevronRight className="w-4 h-4" />
             </div>
           </button>
+          {/* Tombol tambah alat di bawah daftar */}
+          <button
+            type="button"
+            onClick={() => onOpenDeviceModal(undefined, false, true)}
+            className="md:col-span-2 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl border-2 border-dashed border-[#1b5e20] dark:border-[#81c784] text-[#1b5e20] dark:text-[#81c784] hover:bg-[#e8f5e9]/70 dark:hover:bg-[#1b3d22]/30 font-bold text-[12px] transition-all cursor-pointer"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>Tambah Alat</span>
+          </button>
 
         </div>
       </div>
@@ -202,87 +124,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
       {/* Grid 2 kolom: koneksi+notifikasi kiri, teks+tombol kanan */}
       <div className="md:grid md:grid-cols-2 md:gap-4 md:items-start space-y-5 md:space-y-0">
       <div className="space-y-5">
-      {/* Section 2: Koneksi Alat ke HP */}
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-2">
-            <Wifi className="w-4 h-4 text-[#1b5e20] dark:text-[#81c784]" />
-            <h2 className="text-[14.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
-              Koneksi Alat ke HP
-            </h2>
-          </div>
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#1b5e20] text-white text-[10.5px] font-bold">
-            <Check className="w-3 h-3 stroke-[3]" />
-            <span>Alat Terhubung Baik</span>
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-[#1e2220] rounded-2xl p-4 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-3.5">
-          {/* Alamat Sambungan Alat */}
-          <div>
-            <label className="text-[11px] font-medium text-[#5a6167] dark:text-[#9aa399] block mb-1">
-              Alamat Sambungan Alat
-            </label>
-            <div className="relative flex items-center">
-              <input
-                type="text"
-                readOnly
-                value={settings.apiUrl}
-                aria-label="Alamat Sambungan Alat API"
-                className="w-full bg-[#f8faf8] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] rounded-xl px-3 py-2 text-xs font-mono text-[#1a1c1e] dark:text-[#eff1ef] pr-9"
-              />
-              <button
-                onClick={handleCopyApiUrl}
-                aria-label="Salin Alamat Sambungan Alat"
-                className="absolute right-2.5 text-[#5a6167] hover:text-[#1b5e20] transition-colors"
-              >
-                {copiedUrl ? <Check className="w-4 h-4 text-green-600" /> : <Copy className="w-4 h-4" />}
-              </button>
-            </div>
-          </div>
-
-          {/* Kata Sandi Alat */}
-          <div>
-            <label className="text-[11px] font-medium text-[#5a6167] dark:text-[#9aa399] block mb-1">
-              Kata Sandi Alat
-            </label>
-            <div className="relative flex items-center">
-              <input
-                type={showPassword ? 'text' : 'password'}
-                readOnly
-                value="secret-iot-lora-token-kelembapan-2024"
-                aria-label="Kata Sandi Token Alat"
-                className="w-full bg-[#f8faf8] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] rounded-xl px-3 py-2 text-xs font-mono text-[#1a1c1e] dark:text-[#eff1ef] pr-9"
-              />
-              <button
-                onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? 'Sembunyikan Sandi' : 'Tampilkan Sandi'}
-                className="absolute right-2.5 text-[#5a6167] hover:text-[#1b5e20] transition-colors"
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
-          </div>
-
-          {/* Test Connection Button & Status (Button moved to the right) */}
-          <div className="flex items-center justify-between pt-1">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-[#1b5e20] dark:text-[#81c784]">
-              <span className="w-2 h-2 rounded-full bg-[#1b5e20] dark:bg-[#81c784] animate-pulse" />
-              <span>Terhubung Lancar ({settings.lastPingMs}ms)</span>
-            </div>
-
-            <button
-              onClick={handleCheckConnection}
-              disabled={isPinging}
-              className="py-2 px-3.5 rounded-xl border border-[#1b5e20] text-[#1b5e20] dark:text-[#81c784] font-bold text-xs flex items-center gap-1.5 hover:bg-[#e8f5e9] dark:hover:bg-[#1b3d22] transition-colors disabled:opacity-50 cursor-pointer"
-            >
-              <Activity className={`w-3.5 h-3.5 ${isPinging ? 'animate-spin' : ''}`} />
-              <span>{isPinging ? 'Memeriksa...' : 'Cek Sambungan Alat'}</span>
-            </button>
-          </div>
-        </div>
-      </div>
-
       {/* Section 3: Aturan Pengingat & Notifikasi */}
       <div className="space-y-2.5">
         <div className="flex items-center gap-2 px-1">
@@ -322,6 +163,33 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           </div>
 
           <hr className="border-[#f2f4f2] dark:border-[#2c332e]" />
+
+          {/* Tampilan halaman Riwayat: grafik lama atau tabel */}
+          <div className="space-y-2">
+            <div>
+              <h4 className="text-xs font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
+                Tampilan halaman Riwayat
+              </h4>
+              <p className="text-[11px] text-[#5a6167] dark:text-[#9aa399] mt-0.5">
+                Pilih grafik (versi lama) atau tabel untuk halaman Grafik
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              {(['grafik', 'tabel'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  onClick={() => onUpdateSettings({ riwayatTampilan: mode })}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold capitalize transition-colors cursor-pointer ${
+                    settings.riwayatTampilan === mode
+                      ? 'bg-[#1b5e20] text-white'
+                      : 'bg-[#f8faf8] dark:bg-[#252a27] text-[#1a1c1e] dark:text-[#eff1ef] border border-[#e0e0e0] dark:border-[#2c332e]'
+                  }`}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+          </div>
 
           {/* Toggle Kirim pesan ke WhatsApp */}
           <div className="space-y-2.5">
@@ -452,14 +320,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       {/* Action Buttons */}
       <div className="space-y-2.5 pt-2">
-        <button
-          onClick={handleSaveAll}
-          className="w-full h-14 rounded-xl bg-[#1b5e20] hover:bg-[#102f15] active:scale-[0.99] text-white font-bold text-[15px] flex items-center justify-center gap-2 shadow-sm transition-all"
-        >
-          <Save className="w-4 h-4" />
-          <span>Simpan Pengaturan</span>
-        </button>
-
         <button
           onClick={onResetSettings}
           className="w-full h-12 rounded-xl bg-white dark:bg-[#1e2220] border border-[#e0e0e0] dark:border-[#2c332e] text-[#41493e] dark:text-[#eff1ef] hover:bg-[#f2f4f2] active:scale-[0.99] font-semibold text-xs flex items-center justify-center gap-2 transition-all"

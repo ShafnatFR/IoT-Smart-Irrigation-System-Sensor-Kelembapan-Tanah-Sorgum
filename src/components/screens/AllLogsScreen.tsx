@@ -8,7 +8,7 @@ import {
   Share2,
 } from 'lucide-react';
 import { WaterLogEntry } from '../../types';
-import { shortDateGroup, shortPattern, shortTime } from '../../utils/logFormat';
+import { shortDateGroup, shortTime } from '../../utils/logFormat';
 
 interface AllLogsScreenProps {
   logs: WaterLogEntry[];
@@ -60,9 +60,7 @@ export const AllLogsScreen: React.FC<AllLogsScreenProps> = ({
             className="w-full bg-[#f8faf8] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] rounded-xl px-3 py-2 text-xs font-bold text-[#1a1c1e] dark:text-[#eff1ef] focus:outline-none focus:border-[#1b5e20]"
           >
             <option value="Semua Petak">Semua Petak</option>
-            <option value="Petak A">Petak A (Sorgum Kawali)</option>
-            <option value="Petak B">Petak B (Sorgum Numbu)</option>
-            <option value="Petak C">Petak C (Sorgum Bioguma)</option>
+            <option value="Petak A">Petak A</option>
           </select>
         </div>
 
@@ -164,7 +162,6 @@ export const AllLogsScreen: React.FC<AllLogsScreenProps> = ({
               <tr className="text-[#5a6167] dark:text-[#9aa399] text-[10.5px] md:text-[11.5px] uppercase tracking-wide border-b border-[#f0f2f0] dark:border-[#2c332e]">
                 <th className="font-bold px-4 md:px-5 py-2.5">Tanggal</th>
                 <th className="font-bold px-4 md:px-5 py-2.5">Petak</th>
-                <th className="font-bold px-4 md:px-5 py-2.5">Pola</th>
                 <th className="font-bold px-4 md:px-5 py-2.5 text-right">Durasi</th>
                 <th className="font-bold px-4 md:px-5 py-2.5 text-right">Mode</th>
               </tr>
@@ -187,9 +184,6 @@ export const AllLogsScreen: React.FC<AllLogsScreenProps> = ({
                         <div className="font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
                           {log.petakName.replace('Petak ', '')}
                         </div>
-                      </td>
-                      <td className="px-4 md:px-5 py-3 text-[#41493e] dark:text-[#c4e9c2]">
-                        {shortPattern(log.pattern)}
                       </td>
                       <td className="px-4 md:px-5 py-3 text-right font-bold text-[#1a1c1e] dark:text-[#eff1ef] whitespace-nowrap">
                         {log.durationMinutes} mnt

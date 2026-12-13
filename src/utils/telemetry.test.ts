@@ -2,7 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   evaluateMoistureStatus,
-  calculateEstimatedWater,
   filterLogs,
   formatWhatsAppMessage,
   WaterLog,
@@ -22,42 +21,29 @@ test('evaluateMoistureStatus flags dry soil under threshold', () => {
   assert.equal(freshResult.status, 'basah');
 });
 
-test('calculateEstimatedWater calculates volume based on pattern and duration', () => {
-  const tetes = calculateEstimatedWater(15, 'Tetes Pelan');
-  assert.equal(tetes, 30.0);
-
-  const embun = calculateEstimatedWater(10, 'Embun Halus');
-  assert.equal(embun, 12.0);
-
-  const semprot = calculateEstimatedWater(10, 'Semprot Biasa');
-  assert.equal(semprot, 35.0);
-});
-
 test('filterLogs correctly filters by mode and petak', () => {
   const dummyLogs: WaterLog[] = [
     {
       id: '1',
       petakId: 'petak-b',
       petakName: 'Petak B',
-      variety: 'Sorgum Numbu',
+      variety: 'Tomat Servo',
       dateStr: '28 Okt 2024',
       timeStr: '06.00 Pagi',
       timestamp: Date.now(),
       durationMinutes: 15,
       mode: 'Otomatis',
-      pattern: 'Tetes Pelan',
     },
     {
       id: '2',
       petakId: 'petak-a',
       petakName: 'Petak A',
-      variety: 'Sorgum Kawali',
+      variety: 'Cabai Rawit',
       dateStr: '27 Okt 2024',
       timeStr: '17.20 Sore',
       timestamp: Date.now() - 86400000,
       durationMinutes: 10,
       mode: 'Siram Sendiri',
-      pattern: 'Semprot Biasa',
     },
   ];
 
@@ -71,8 +57,8 @@ test('filterLogs correctly filters by mode and petak', () => {
 });
 
 test('formatWhatsAppMessage formats the alert string correctly', () => {
-  const msg = formatWhatsAppMessage('Petak B', 'Sorgum Numbu', 24, 30);
-  assert.match(msg, /Petak B \(Sorgum Numbu\)/);
+  const msg = formatWhatsAppMessage('Petak B', 'Tomat Servo', 24, 30);
+  assert.match(msg, /Petak B \(Tomat Servo\)/);
   assert.match(msg, /24%/);
   assert.match(msg, /30%/);
 });

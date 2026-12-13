@@ -66,3 +66,41 @@
     box-shadow: 0 12px 28px -12px rgb(27 94 32 / 0.25);
   }
 }
+
+/* Animasi status penyiraman (WateringModal) */
+@keyframes wm-ripple {
+  0% { transform: scale(0.72); opacity: 0.55; }
+  100% { transform: scale(1.4); opacity: 0; }
+}
+
+@keyframes wm-bob {
+  0%, 100% { transform: translateY(-2px); }
+  50% { transform: translateY(2px); }
+}
+
+@keyframes wm-breathe {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+
+@keyframes wm-pop {
+  0% { transform: scale(0.5); opacity: 0; }
+  60% { transform: scale(1.12); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* jalan: ripple air */
+.wm-ripple { animation: wm-ripple 2.4s ease-out infinite; }
+
+/* jalan: tetes air naik-turun halus */
+.wm-bob { animation: wm-bob 1.8s ease-in-out infinite; }
+
+/* dijeda: bernapas pelan, tanpa gerak */
+.wm-breathe { animation: wm-breathe 2.8s ease-in-out infinite; }
+
+/* selesai: muncul sekali dengan sedikit membal */
+.wm-pop { animation: wm-pop 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .wm-ripple, .wm-bob, .wm-breathe, .wm-pop { animation: none !important; }
+}

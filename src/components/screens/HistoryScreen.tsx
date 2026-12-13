@@ -10,7 +10,8 @@ import {
   Radio,
 } from 'lucide-react';
 import { PetakData, WaterLogEntry, DayMoisturePoint } from '../../types';
-import { shortPattern, shortTime } from '../../utils/logFormat';
+import { ApiReading, fetchReadings } from '../../utils/dataApi';
+import { shortTime } from '../../utils/logFormat';
 
 // Warna garis tiap petak — dipakai di legenda & SVG + tabel
 const PETAK_COLORS = ['#1b5e20', '#005395', '#c2410c', '#6d28d9', '#0e7490', '#b71c1c'];
@@ -29,6 +30,38 @@ function seriesForPetak(base: number, offset: number, n = 30): number[] {
 }
 
 type ModeFilter = 'live' | '7 Hari Terakhir' | '30 Hari' | 'Bulan Ini';
+
+const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
+const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+/** Jam yang diminta ke server: 168 = batas server, dipakai untuk '7 Hari Terakhir' dan range lebih panjang. */
+const HISTORY_HOURS = 168;
+
+/**
+ * Readings nyata → rata-rata moisture per tanggal lokal, urut naik.
+ * Bentuknya DayMoisturePoint agar cocok dengan grafik yang sudah ada.
+ */
+function bucketByDay(readings: ApiReading[]): DayMoisturePoint[] {
+  const groups = new Map<string, { date: Date; sum: number; n: number }>();
+  for (const r of readings) {
+    const d = new Date(r.t);
+    if (Number.isNaN(d.getTime())) continue;
+    const local = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    const key = `${local.getFullYear()}-${local.getMonth()}-${local.getDate()}`;
+    const g = groups.get(key) ?? { date: local, sum: 0, n: 0 };
+    g.sum += r.moisture;
+    g.n += 1;
+    groups.set(key, g);
+  }
+  return Array.from(groups.values())
+    .sort((a, b) => a.date.getTime() - b.date.getTime())
+    .map((g) => ({
+      dayLabel: `${HARI[g.date.getDay()]} ${g.date.getDate()}`,
+      dateFull: `${g.date.getDate()} ${BULAN[g.date.getMonth()]} ${g.date.getFullYear()}`,
+      moisture: Math.round((g.sum / g.n) * 10) / 10,
+      wasWatered: false, // ponytail: tidak dibaca grafik ini; isi dari log siram kalau perlu
+    }));
+}
 
 interface HistoryScreenProps {
   petaks: PetakData[];
@@ -62,6 +95,35 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
 
   const currentPetak = petaks.find((p) => p.id === selectedPetakId) || petaks[1] || petaks[0];
   const isCurrentDry = currentPetak.moisture < 30;
+  // readings nyata petak terpilih; null = gagal/kosong → grafik pakai data contoh
+  const [realReadings, setRealReadings] = useState<ApiReading[] | null>(null);
+
+  useEffect(() => {
+    if (timeRange === 'live') {
+      // mode live tetap simulasi ticker, tidak memakai readings historis
+      setRealReadings(null);
+      return;
+    }
+    const petakId = currentPetak?.id;
+    if (!petakId) {
+      setRealReadings(null);
+      return;
+    }
+    let cancelled = false;
+    setRealReadings(null);
+    fetchReadings(petakId, HISTORY_HOURS)
+      .then((rows) => {
+        if (cancelled) return; // komponen sudah unmount / petak sudah ganti
+        setRealReadings(rows && rows.length > 0 ? rows : null);
+      })
+      .catch(() => {
+        if (!cancelled) setRealReadings(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentPetak?.id, timeRange]);
 
   useEffect(() => {
     if (timeRange !== 'live') return;
@@ -78,8 +140,16 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   );
 
   // jumlah titik + label ikut filter
-  const N = timeRange === 'live' ? 24 : timeRange === '7 Hari Terakhir' ? 7 : 30;
-  const dayLabels: string[] = Array.from({ length: N }, (_, i) => {
+  const realPoints = useMemo<DayMoisturePoint[] | null>(
+    () => (realReadings ? bucketByDay(realReadings) : null),
+    [realReadings]
+  );
+  // true = grafik memakai data contoh (readings gagal / kosong / non-JSON)
+  const usingSampleData = !realPoints;
+
+  // jumlah titik + label ikut filter
+  const N = realPoints ? realPoints.length : timeRange === 'live' ? 24 : timeRange === '7 Hari Terakhir' ? 7 : 30;
+  const dayLabels: string[] = realPoints ? realPoints.map((p) => p.dayLabel) : Array.from({ length: N }, (_, i) => {
     if (timeRange === 'live') return '';
     return `${i + 1}`;
   });
@@ -99,12 +169,14 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         }
         return vals;
       }
+      // data nyata: rata-rata harian petak terpilih
+      if (realPoints && petak.id === currentPetak?.id) return realPoints.map((p) => p.moisture);
       const vals = seriesForPetak(petak.moisture, pi * 3, N);
       if (timeRange === '30 Hari') return vals.map((v) => v - 1.5);
       if (timeRange === 'Bulan Ini') return vals.map((v) => v + 1);
       return vals;
     });
-  }, [shownPetaks, timeRange, liveTick]);
+  }, [shownPetaks, timeRange, liveTick, realPoints, currentPetak?.id]);
 
   // Chart coordinates mapping — plot simetris kiri-kanan
   const minMoisture = 20;
@@ -331,6 +403,11 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-[14.5px] md:text-base font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
             Catatan Basah Tanah {isLive ? 'Live' : timeRange === '7 Hari Terakhir' ? '7 Hari' : timeRange}
+            {usingSampleData && !isLive && (
+              <span className="ml-2 align-middle px-1.5 py-0.5 rounded-full bg-[#f2f4f2] dark:bg-[#2a302c] text-[#5a6167] dark:text-[#9aa399] text-[10px] font-semibold">
+                Data contoh
+              </span>
+            )}
           </h3>
           <div className="flex items-center gap-1.5">
             {isLive && (
@@ -528,7 +605,6 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                 <tr className="text-[#5a6167] dark:text-[#9aa399] text-[10.5px] md:text-[11.5px] uppercase tracking-wide border-b border-[#f0f2f0] dark:border-[#2c332e]">
                   <th className="font-bold px-4 md:px-5 py-2.5">Tanggal</th>
                   <th className="font-bold px-4 md:px-5 py-2.5">Petak</th>
-                  <th className="font-bold px-4 md:px-5 py-2.5">Pola</th>
                   <th className="font-bold px-4 md:px-5 py-2.5 text-right">Durasi</th>
                   <th className="font-bold px-4 md:px-5 py-2.5 text-right">Mode</th>
                 </tr>
@@ -555,9 +631,6 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                         <div className="text-[11px] md:text-xs text-[#5a6167] dark:text-[#9aa399]">
                           {log.variety}
                         </div>
-                      </td>
-                      <td className="px-4 md:px-5 py-3 text-[#41493e] dark:text-[#c4e9c2]">
-                        {shortPattern(log.pattern)}
                       </td>
                       <td className="px-4 md:px-5 py-3 text-right font-bold text-[#1a1c1e] dark:text-[#eff1ef] whitespace-nowrap">
                         {log.durationMinutes} mnt

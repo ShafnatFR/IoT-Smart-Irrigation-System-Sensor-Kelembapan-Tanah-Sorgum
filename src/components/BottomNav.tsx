@@ -1,6 +1,7 @@
 import React from 'react';
 import { Home, Droplets, History, Settings } from 'lucide-react';
 import { TabType } from '../types';
+import { isTabVisible } from '../utils/slug';
 
 interface BottomNavProps {
   currentTab: TabType;
@@ -31,7 +32,7 @@ export const BottomNav: React.FC<BottomNavProps> = ({ currentTab, onSelectTab, u
       label: 'Pengaturan',
       icon: Settings,
     },
-  ];
+  ].filter((t) => isTabVisible(t.id));
 
   return (
     <nav

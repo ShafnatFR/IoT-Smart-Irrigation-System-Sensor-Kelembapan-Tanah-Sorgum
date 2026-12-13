@@ -1,12 +1,15 @@
 import { useState, useEffect } from 'react';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
+import { AccessibilityFab } from './components/AccessibilityFab';
 import { DesktopSidebar } from './components/DesktopSidebar';
 import { HomeScreen } from './components/screens/HomeScreen';
 import { WateringScreen } from './components/screens/WateringScreen';
 import { HistoryScreen } from './components/screens/HistoryScreen';
+import { HistoryTableScreen } from './components/screens/HistoryTableScreen';
 import { AllLogsScreen } from './components/screens/AllLogsScreen';
 import { SettingsScreen } from './components/screens/SettingsScreen';
+import { AdminScreen } from './components/screens/AdminScreen';
 import { WateringModal } from './components/WateringModal';
 import { DeviceDetailModal } from './components/DeviceDetailModal';
 import { WhatsAppPreviewModal } from './components/WhatsAppPreviewModal';
@@ -22,16 +25,16 @@ import {
   DayMoisturePoint,
   SettingsState,
   TabType,
-  WateringPattern,
 } from './types';
 import { formatWhatsAppMessage } from './utils/telemetry';
-import { parseHash, hashFor } from './utils/slug';
+import { parseHash, hashFor, isTabVisible } from './utils/slug';
+import { fetchPetaks } from './utils/petaks';
 
 export default function App() {
   const [currentTab, setCurrentTab] = useState<TabType>('beranda');
   const [showAllLogs, setShowAllLogs] = useState(false);
   const [petaks, setPetaks] = useState<PetakData[]>(INITIAL_PETAKS);
-  const [selectedPetakId, setSelectedPetakId] = useState<string>('petak-b');
+  const [selectedPetakId, setSelectedPetakId] = useState<string>('petak-a');
   const [sevenDayPoints, setSevenDayPoints] = useState<DayMoisturePoint[]>(INITIAL_7_DAYS);
   const [logs, setLogs] = useState<WaterLogEntry[]>(INITIAL_LOGS);
   const [settings, setSettings] = useState<SettingsState>(INITIAL_SETTINGS);
@@ -61,15 +64,30 @@ export default function App() {
   // Modals
   const [isWateringModalOpen, setIsWateringModalOpen] = useState(false);
   const [isWateringMinimized, setIsWateringMinimized] = useState(false);
-  const [wateringTargetPetak, setWateringTargetPetak] = useState<PetakData>(INITIAL_PETAKS[1]);
+  const [wateringTargetPetak, setWateringTargetPetak] = useState<PetakData>(INITIAL_PETAKS[0]);
   const [wateringDuration, setWateringDuration] = useState<number>(15);
-  const [wateringPattern, setWateringPattern] = useState<WateringPattern>('Mode Kabut (Mist / Embun)');
 
   const [deviceModalOpen, setDeviceModalOpen] = useState(false);
   const [deviceModalPetak, setDeviceModalPetak] = useState<PetakData | null>(null);
   const [deviceModalIsPump, setDeviceModalIsPump] = useState(false);
+  const [deviceModalIsAdding, setDeviceModalIsAdding] = useState(false);
 
   const [whatsAppModalOpen, setWhatsAppModalOpen] = useState(false);
+
+  // Jumlah petak mengikuti alat IoT yang terdaftar di akun (GET /api/petaks).
+  // Kalau backend tidak ada atau belum login, data contoh tetap dipakai.
+  const reloadPetaks = () => {
+    void fetchPetaks().then((list) => {
+      if (!list) return;
+      setPetaks(list);
+      setSelectedPetakId((prev) => (list.some((p) => p.id === prev) ? prev : list[0]?.id ?? ''));
+      setWateringTargetPetak((prev) => list.find((p) => p.id === prev.id) ?? list[0] ?? prev);
+    });
+  };
+
+  useEffect(() => {
+    reloadPetaks();
+  }, []);
   const mainRef = useState<HTMLDivElement | null>(null);
 
   // Read URL params / hash slug if any
@@ -103,6 +121,11 @@ export default function App() {
       window.history.replaceState(null, '', target);
     }
   }, [currentTab, showAllLogs]);
+
+  // Tab tersembunyi tetap ada kodenya, tapi tidak bisa diakses
+  useEffect(() => {
+    if (!isTabVisible(currentTab)) setCurrentTab('beranda');
+  }, [currentTab]);
 
   // Ikuti tombol back/forward browser
   useEffect(() => {
@@ -181,7 +204,6 @@ export default function App() {
   const handleQuickWater = (petak: PetakData) => {
     setWateringTargetPetak(petak);
     setWateringDuration(15);
-    setWateringPattern('Mode Kabut (Mist / Embun)');
     setIsWateringMinimized(false);
     setIsWateringModalOpen(true);
   };
@@ -189,19 +211,21 @@ export default function App() {
   const handleStartWateringFromScreen = (
     petak: PetakData,
     duration: number,
-    pattern: WateringPattern
   ) => {
     setWateringTargetPetak(petak);
     setWateringDuration(duration);
-    setWateringPattern(pattern);
     setIsWateringMinimized(false);
     setIsWateringModalOpen(true);
+  };
+
+  // Kartu petak ikut naik selama menyiram (dipanggil modal tiap detik).
+  const handleWateringMoisture = (petakId: string, moisture: number) => {
+    setPetaks((prev) => prev.map((p) => (p.id === petakId ? { ...p, moisture: Math.round(moisture) } : p)));
   };
 
   const handleCompleteWatering = (
     petakId: string,
     duration: number,
-    pattern: WateringPattern
   ) => {
     // 1. Update petak moisture to safe 38%
     setPetaks((prev) =>
@@ -229,7 +253,6 @@ export default function App() {
       shortDate: '28 Okt, 17.45 Sore',
       durationMinutes: duration,
       mode: 'Siram Sendiri',
-      pattern: pattern,
       waterVolumeLiters: duration * 2,
     };
     setLogs((prev) => [newLog, ...prev]);
@@ -270,26 +293,27 @@ export default function App() {
     );
   };
 
-  const handleOpenDeviceModal = (petak?: PetakData, isPump = false) => {
+  const handleOpenDeviceModal = (petak?: PetakData, isPump = false, isAddingNew = false) => {
     setDeviceModalPetak(petak || null);
     setDeviceModalIsPump(isPump);
     setDeviceModalOpen(true);
+    setDeviceModalIsAdding(isAddingNew);
   };
 
   const handleExportLogs = () => {
     // Generate CSV content
-    const header = 'ID,Petak,Varietas,Tanggal,Waktu,Mode,Pola,Durasi_Menit,Volume_Liter\n';
+    const header = 'ID,Petak,Varietas,Tanggal,Waktu,Mode,Durasi_Menit,Volume_Liter\n';
     const rows = logs
       .map(
         (l) =>
-          `"${l.id}","${l.petakName}","${l.variety}","${l.dateGroup}","${l.timeStr}","${l.mode}","${l.pattern}",${l.durationMinutes},${l.waterVolumeLiters}`
+          `"${l.id}","${l.petakName}","${l.variety}","${l.dateGroup}","${l.timeStr}","${l.mode}",${l.durationMinutes},${l.waterVolumeLiters}`
       )
       .join('\n');
     const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.setAttribute('download', 'catatan-siram-kebun-sorgum.csv');
+    link.setAttribute('download', 'catatan-siram-kebun.csv');
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -330,7 +354,7 @@ export default function App() {
           >
             Beranda
           </button>
-          <button
+          {isTabVisible('siram') && (<button
             onClick={() => { setShowAllLogs(false); setCurrentTab('siram'); }}
             className={`px-2 py-0.5 rounded-md font-semibold transition-colors ${
               currentTab === 'siram' && !showAllLogs
@@ -339,7 +363,7 @@ export default function App() {
             }`}
           >
             Siram
-          </button>
+          </button>)}
           <button
             onClick={() => { setShowAllLogs(false); setCurrentTab('riwayat'); }}
             className={`px-2 py-0.5 rounded-md font-semibold transition-colors ${
@@ -404,26 +428,22 @@ export default function App() {
           </div>
         )}
 
+        {/* Header + banner siram: satu container sticky, satu instance modal (timer tidak reset) */}
+        <div className="sticky top-0 z-40 flex flex-col">
         {/* Global Header */}
         <Header
           currentTab={currentTab}
           showAllLogs={showAllLogs}
           onBackFromAllLogs={() => setShowAllLogs(false)}
-          fontSizePercent={fontSizePercent}
-          onFontSizeChange={handleFontSizeChange}
-          isFontSizeOpen={isFontSizeOpen}
-          onToggleFontSize={() => setIsFontSizeOpen((prev) => !prev)}
-          darkMode={darkMode}
-          onToggleDarkMode={handleToggleTheme}
           onRefresh={handleRefresh}
           isRefreshing={isRefreshing}
         />
 
-        {/* Minimized Floating Watering Bar (YouTube/Chrome PIP style pinned at top) */}
-        {isWateringModalOpen && isWateringMinimized && (
+        {/* Banner siram melayang (PIP) mengikuti header saat halaman digulir */}
+        {isWateringModalOpen && (
           <WateringModal
             isOpen={true}
-            isMinimized={true}
+            isMinimized={isWateringMinimized}
             onMinimize={() => setIsWateringMinimized(true)}
             onMaximize={() => setIsWateringMinimized(false)}
             onStopWatering={() => {
@@ -433,10 +453,11 @@ export default function App() {
             }}
             petak={wateringTargetPetak}
             durationMinutes={wateringDuration}
-            pattern={wateringPattern}
             onCompleteWatering={handleCompleteWatering}
+            onMoistureChange={handleWateringMoisture}
           />
         )}
+        </div>
 
         {/* Main Body */}
         <main className="flex-1 px-4 md:px-8 py-2 md:py-6 overflow-y-auto md:bg-[#e9efe9] md:dark:bg-[#0e100f]">
@@ -475,8 +496,7 @@ export default function App() {
                   onStartWatering={handleStartWateringFromScreen}
                 />
               )}
-
-              {currentTab === 'riwayat' && (
+              {currentTab === 'riwayat' && settings.riwayatTampilan === 'grafik' && (
                 <HistoryScreen
                   petaks={petaks}
                   selectedPetakId={selectedPetakId}
@@ -488,9 +508,16 @@ export default function App() {
                 />
               )}
 
+              {currentTab === 'riwayat' && settings.riwayatTampilan === 'tabel' && (
+                <HistoryTableScreen logs={logs} onExportLogs={handleExportLogs} />
+              )}
+
+              {currentTab === 'admin' && (
+                <AdminScreen onBack={() => setCurrentTab('beranda')} />
+              )}
+
               {currentTab === 'pengaturan' && (
                 <SettingsScreen
-                  petaks={petaks}
                   settings={settings}
                   onUpdateSettings={(newVals) => setSettings((s) => ({ ...s, ...newVals }))}
                   onResetSettings={() => {
@@ -520,30 +547,25 @@ export default function App() {
           urgentCount={countDryPetaks}
         />
 
-        {/* Full Expanded Watering Modal */}
-        {isWateringModalOpen && !isWateringMinimized && (
-          <WateringModal
-            isOpen={true}
-            isMinimized={false}
-            onMinimize={() => setIsWateringMinimized(true)}
-            onMaximize={() => setIsWateringMinimized(false)}
-            onStopWatering={() => {
-              setIsWateringModalOpen(false);
-              setIsWateringMinimized(false);
-              showToast('Penyiraman dihentikan');
-            }}
-            petak={wateringTargetPetak}
-            durationMinutes={wateringDuration}
-            pattern={wateringPattern}
-            onCompleteWatering={handleCompleteWatering}
-          />
-        )}
+
+        <AccessibilityFab
+          fontSizePercent={fontSizePercent}
+          onFontSizeChange={handleFontSizeChange}
+          darkMode={darkMode}
+          onToggleDarkMode={handleToggleTheme}
+        />
 
         <DeviceDetailModal
           isOpen={deviceModalOpen}
           onClose={() => setDeviceModalOpen(false)}
           petak={deviceModalPetak}
           isPump={deviceModalIsPump}
+          isAddingNew={deviceModalIsAdding}
+          onAddNewDevice={(newPetak) => {
+            setPetaks((prev) => [...prev, newPetak]);
+            showToast(`Alat ${newPetak.name} ditambahkan`);
+            reloadPetaks();
+          }}
         />
 
         <WhatsAppPreviewModal
@@ -551,9 +573,9 @@ export default function App() {
           onClose={() => setWhatsAppModalOpen(false)}
           phoneNumber={settings.whatsappNumber}
           messageText={formatWhatsAppMessage(
-            'Petak B',
-            'Sorgum Numbu',
-            petaks.find((p) => p.id === 'petak-b')?.moisture || 24,
+            petaks.find((p) => p.id === 'petak-a')?.name ?? 'Petak A',
+            petaks.find((p) => p.id === 'petak-a')?.variety ?? 'Tanaman',
+            petaks.find((p) => p.id === 'petak-a')?.moisture || 24,
             settings.dryThreshold
           )}
         />
