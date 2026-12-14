@@ -615,6 +615,8 @@ app.post(
       );
       return { code: 201, body: { ok: true, command_id: created[0].id, status: 'pending', action: 'stop' } };
     });
+    // Perintah baru sudah COMMIT: bangunkan long-poll alat supaya langsung diambil.
+    if (out.code === 201) notifyCommand(petakId);
     res.status(out.code).json(out.body);
   })
 );
@@ -778,13 +780,38 @@ const reconcileWithDevice = async (petakId, report, q) => {
   }
 };
 
-app.get(
-  '/api/device/commands',
-  requireDevice,
-  asyncRoute(async (req, res) => {
-    const petakId = req.petak.id;
-    const report = deviceReport(req);
-    const rows = await withPetakLock(petakId, async (q) => {
+// --- Long-poll perintah ---
+// Alat memanggil GET /api/device/commands?wait=20: kalau belum ada perintah, request
+// DITAHAN (tanpa memegang koneksi DB) sampai user menekan Mulai/Stop atau waktu habis.
+// Perintah sampai ke alat < 1 dtk tanpa polling rapat. Tanpa ?wait = perilaku lama.
+// Cukup in-memory: backend berjalan 1 proses PM2. Restart server = request putus,
+// alat langsung poll lagi.
+const LONG_POLL_MAX_S = 25;
+const LONG_POLL_MAX_WAITERS = 2; // per petak; token alat tidak bisa menumpuk request menggantung
+const commandWaiters = new Map(); // petakId -> Set<wake()>
+const notifyCommand = (petakId) => {
+  const set = commandWaiters.get(petakId);
+  if (set) for (const wake of [...set]) wake();
+};
+const waitForCommand = (petakId, ms, res) =>
+  new Promise((resolve) => {
+    let set = commandWaiters.get(petakId);
+    if (!set) commandWaiters.set(petakId, (set = new Set()));
+    if (set.size >= LONG_POLL_MAX_WAITERS) return resolve();
+    const wake = () => {
+      clearTimeout(timer);
+      res.off('close', wake);
+      set.delete(wake);
+      if (!set.size) commandWaiters.delete(petakId);
+      resolve();
+    };
+    const timer = setTimeout(wake, ms);
+    res.on('close', wake); // alat putus di tengah tunggu
+    set.add(wake);
+  });
+
+const pollCommands = (petakId, report) =>
+  withPetakLock(petakId, async (q) => {
       await sweepPetak(petakId, q);
       await reconcileWithDevice(petakId, report, q);
       // Polling perintah = heartbeat: alat pompa tanpa sensor tetap terlihat online.
@@ -806,7 +833,23 @@ app.get(
         await devLog(q, petakId, 'server', 'info', 'command_sent', `${c.action} dikirim ke alat`, { command_id: c.id, duration_min: c.duration_min });
       }
       return picked;
-    });
+  });
+
+app.get(
+  '/api/device/commands',
+  requireDevice,
+  asyncRoute(async (req, res) => {
+    const petakId = req.petak.id;
+    const report = deviceReport(req);
+    const waitS = Math.min(Math.max(Math.floor(Number(req.query.wait) || 0), 0), LONG_POLL_MAX_S);
+    let rows = await pollCommands(petakId, report);
+    if (!rows.length && waitS > 0) {
+      await waitForCommand(petakId, waitS * 1000, res);
+      // Alat sudah putus: jangan tandai perintah 'sent' ke koneksi yang mati.
+      if (res.destroyed || res.writableEnded) return;
+      // Laporan relay di header sudah basi (dibuat sebelum menunggu): jangan dipakai reconcile lagi.
+      rows = await pollCommands(petakId, { pumpState: null, uptimeS: null });
+    }
     res.json({ commands: rows });
   })
 );

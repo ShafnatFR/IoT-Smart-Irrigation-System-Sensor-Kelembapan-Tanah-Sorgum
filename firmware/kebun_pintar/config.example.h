@@ -17,6 +17,6 @@
 #define RELAY_OFF     HIGH
 
 // --- Pengaman ---
-#define POLL_MS            5000UL    // ambil perintah tiap 5 detik (juga heartbeat "online")
+#define LONGPOLL_S         20UL      // server menahan poll maks 20 dtk; perintah sampai < 1 dtk (juga heartbeat "online")
 #define MAX_DURASI_DETIK   900UL     // pompa maksimal 15 menit sekali nyala
 #define FAILSAFE_MS        60000UL   // pompa OFF kalau 60 detik tidak terhubung ke server

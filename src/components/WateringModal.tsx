@@ -122,11 +122,16 @@ export const WateringModal: React.FC<WateringModalProps> = ({
         setIsCompleted(true);
       }
     };
-    void check();
-    const t = setInterval(check, 3000);
+    // Menunggu konfirmasi alat: cek tiap 1 dtk (alat long-poll, biasanya < 1 dtk). Sudah nyala: tiap 3 dtk.
+    let t: ReturnType<typeof setTimeout>;
+    const loop = async () => {
+      await check();
+      if (!stopped) t = setTimeout(loop, pumpPhaseRef.current === 'on' ? 3000 : 1000);
+    };
+    void loop();
     return () => {
       stopped = true;
-      clearInterval(t);
+      clearTimeout(t);
     };
   }, [isOpen, serverSession, petak.id]);
 
