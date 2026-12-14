@@ -133,7 +133,7 @@ const readString = (data: unknown, key: string): string | undefined => {
 const postJson = async (
   url: string,
   body?: unknown
-): Promise<{ res: Response | null; data: unknown }> => {
+): Promise<{ res: Response | null; data: unknown; why?: string }> => {
   try {
     const res = await fetch(url, {
       method: 'POST',
@@ -143,16 +143,20 @@ const postJson = async (
       signal: AbortSignal.timeout(8000),
     });
     const type = res.headers.get('content-type') ?? '';
-    if (!type.includes('application/json')) return { res: null, data: null };
+    // why = alasan teknis singkat, ditampilkan supaya gangguan bisa dilacak.
+    if (!type.includes('application/json')) return { res: null, data: null, why: `HTTP ${res.status}, bukan JSON` };
     try {
       return { res, data: await res.json() };
     } catch {
-      return { res: null, data: null };
+      return { res: null, data: null, why: `HTTP ${res.status}, JSON rusak` };
     }
-  } catch {
-    return { res: null, data: null };
+  } catch (err) {
+    const name = err instanceof Error ? err.name : '';
+    return { res: null, data: null, why: name === 'TimeoutError' ? 'timeout 8 dtk' : 'jaringan putus' };
   }
 };
+
+const sleepMs = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Mulai penyiraman di server (butuh sesi login).
@@ -168,26 +172,38 @@ export async function startWatering(
     MAX_WATER_MINUTES,
     Math.max(MIN_WATER_MINUTES, Number.isFinite(raw) ? raw : MIN_WATER_MINUTES)
   );
-  const { res, data } = await postJson(
+  const { res, data, why } = await postJson(
     `/api/petaks/${encodeURIComponent(petakId)}/water`,
     { action: 'start', duration_min: duration }
   );
-  if (!res) return { ok: false, error: 'Tidak terhubung ke server. Cek internet atau login ulang.' };
+  if (!res) return { ok: false, error: `Tidak terhubung ke server (${why}). Cek internet atau login ulang.` };
   if (!res.ok) return { ok: false, error: readError(data) ?? `Server menolak (${res.status})` };
   return { ok: true, commandId: readString(data, 'command_id') };
 }
 
 /**
  * Hentikan penyiraman. `cancelled` terisi kalau perintah masih antre dan dibatalkan.
+ * STOP dicoba ulang otomatis (maks 4x) kalau jaringan/server sedang gangguan:
+ * server menyimpan stop secara idempoten, jadi kirim ulang tidak menumpuk perintah.
  */
 export async function stopWatering(
-  petakId: string
+  petakId: string,
+  onRetry?: (attempt: number) => void
 ): Promise<{ ok: boolean; error?: string; cancelled?: number }> {
-  const { res, data } = await postJson(
-    `/api/petaks/${encodeURIComponent(petakId)}/water`,
-    { action: 'stop' }
-  );
-  if (!res) return { ok: false, error: 'Tidak terhubung ke server. Perintah stop belum terkirim, coba lagi.' };
+  let res: Response | null = null;
+  let data: unknown = null;
+  let why: string | undefined;
+  for (let attempt = 1; attempt <= 4; attempt++) {
+    if (attempt > 1) {
+      onRetry?.(attempt);
+      await sleepMs(1000);
+    }
+    ({ res, data, why } = await postJson(`/api/petaks/${encodeURIComponent(petakId)}/water`, { action: 'stop' }));
+    // Ulangi hanya untuk gangguan sementara: tidak terhubung, 5xx, atau 409 "sedang diproses".
+    const transient = !res || res.status >= 500 || (res.status === 409 && /sedang diproses/i.test(readError(data) ?? ''));
+    if (!transient) break;
+  }
+  if (!res) return { ok: false, error: `Tidak terhubung ke server (${why}). Stop belum terkirim — coba lagi, atau cabut steker pompa.` };
   if (!res.ok) return { ok: false, error: readError(data) ?? `Server menolak (${res.status})` };
   const cancelled = data && typeof data === 'object' ? (data as { cancelled?: unknown }).cancelled : undefined;
   return {

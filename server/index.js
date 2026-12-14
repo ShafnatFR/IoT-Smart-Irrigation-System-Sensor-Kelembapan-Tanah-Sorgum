@@ -41,7 +41,8 @@ const pool =
         database: DB_NAME || undefined,
         user: DB_USER || undefined,
         password: DB_PASSWORD || undefined,
-        max: 5,
+        // Cukup untuk polling web (status tiap 1-2 dtk) + long-poll alat + klik user bersamaan.
+        max: 10,
         connectionTimeoutMillis: 8000,
       })
     : null;
@@ -72,7 +73,10 @@ class HttpError extends Error {
 // + advisory lock per petak. Klik ganda, start/stop beruntun, dan polling alat
 // tidak bisa saling tabrak. Gagal di tengah -> ROLLBACK, tidak ada status setengah jadi.
 const PETAK_LOCK_TIMEOUT = '5s';
-const withPetakLock = async (petakId, fn) => {
+// tryOnly: kalau lock sedang dipakai, JANGAN menunggu -> fn tidak dijalankan, balikan null.
+// Dipakai untuk pekerjaan opsional (sapuan saat UI membaca status) supaya baca status
+// tidak pernah antre di belakang perintah pompa.
+const withPetakLock = async (petakId, fn, { tryOnly = false } = {}) => {
   if (!pool) throw new HttpError(503, 'Database belum dikonfigurasi (DATABASE_URL kosong).');
   let client;
   try {
@@ -86,7 +90,15 @@ const withPetakLock = async (petakId, fn) => {
     await q('BEGIN');
     // Jangan menunggu selamanya kalau ada transaksi lain yang macet.
     await q(`SET LOCAL lock_timeout = '${PETAK_LOCK_TIMEOUT}'`);
-    await q('SELECT pg_advisory_xact_lock(hashtext($1))', [`petak:${petakId}`]);
+    if (tryOnly) {
+      const { rows } = await q('SELECT pg_try_advisory_xact_lock(hashtext($1)) AS got', [`petak:${petakId}`]);
+      if (!rows[0].got) {
+        await q('COMMIT');
+        return null;
+      }
+    } else {
+      await q('SELECT pg_advisory_xact_lock(hashtext($1))', [`petak:${petakId}`]);
+    }
     const out = await fn(q);
     await q('COMMIT');
     return out;
@@ -341,6 +353,23 @@ const requireAdmin = asyncRoute(async (req, res, next) => {
 const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', 1);
+// Log request kontrol pompa yang lambat (> 1,5 dtk) atau gagal, supaya gangguan bisa dilacak.
+// Long-poll alat sengaja ditahan server, jadi tidak ikut dicatat.
+app.use((req, res, next) => {
+  if (!req.path.startsWith('/api/') || req.path === '/api/device/commands') return next();
+  const t0 = Date.now();
+  res.on('finish', () => {
+    const ms = Date.now() - t0;
+    const isPumpPath = /\/(water|pump)$/.test(req.path);
+    if (ms > 1500 || res.statusCode >= 500 || (isPumpPath && res.statusCode >= 400)) {
+      console.warn(`[req] ${req.method} ${req.path} ${res.statusCode} ${ms}ms`);
+    }
+  });
+  res.on('close', () => {
+    if (!res.writableFinished) console.warn(`[req] ${req.method} ${req.path} PUTUS sebelum dijawab ${Date.now() - t0}ms`);
+  });
+  next();
+});
 // Jalur alat dibatasi 8 KB; endpoint lain tetap 256 KB.
 const isDevicePath = (p) => p === '/api/readings' || p.startsWith('/api/device/');
 app.use(
@@ -681,7 +710,8 @@ app.get(
     if (!UUID_RE.test(petakId)) throw new HttpError(404, 'Petak tidak ditemukan.');
     const { rows: own } = await db('SELECT id FROM petaks WHERE id = $1 AND user_id = $2', [petakId, req.user.id]);
     if (!own[0]) throw new HttpError(404, 'Petak tidak ditemukan.');
-    await withPetakLock(petakId, (q) => sweepPetak(petakId, q));
+    // Sapuan hanya kalau lock bebas: baca status tidak boleh antre di belakang perintah pompa.
+    await withPetakLock(petakId, (q) => sweepPetak(petakId, q), { tryOnly: true });
     const { rows } = await db(`SELECT last_seen_at, pump_state, ${isOnlineSql} AS online FROM petaks WHERE id = $1`, [petakId]);
     const { rows: ev } = await db(
       `SELECT started_at, duration_min FROM watering_events

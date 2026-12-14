@@ -199,7 +199,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
     setServerError(null);
     if (!isDemo && (serverSession || pumpPhase !== 'idle')) {
       setBusy(true);
-      const res = await stopWatering(petak.id);
+      const res = await stopWatering(petak.id, (n) => setServerError(`Gangguan koneksi, mengirim ulang stop (percobaan ${n}/4)…`));
       setBusy(false);
       if (!res.ok && res.error && !/Tidak ada penyiraman/i.test(res.error)) {
         setServerError(res.error);
