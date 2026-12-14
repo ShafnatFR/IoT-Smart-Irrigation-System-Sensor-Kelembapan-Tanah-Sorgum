@@ -26,6 +26,7 @@ export interface WaterLogEntry {
   durationMinutes: number;
   mode: 'Otomatis' | 'Siram Sendiri';
   waterVolumeLiters: number;
+  at?: string; // ISO waktu mulai dari /api/watering-events (dipakai filter tanggal)
 }
 
 export interface DayMoisturePoint {

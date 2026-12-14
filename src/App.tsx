@@ -29,6 +29,12 @@ import {
 import { formatWhatsAppMessage } from './utils/telemetry';
 import { parseHash, hashFor, isTabVisible } from './utils/slug';
 import { fetchPetaks } from './utils/petaks';
+import {
+  fetchWateringEvents,
+  createWateringEvent,
+  patchPetak,
+  type ApiWateringEvent,
+} from './utils/dataApi';
 
 // Empty state bersama: akun tanpa alat IoT tidak boleh bikin layar crash (petaks kosong).
 const NoDeviceNotice = () => (
@@ -40,6 +46,39 @@ const NoDeviceNotice = () => (
   </div>
 );
 
+const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+const SETTINGS_KEY = 'kebun_settings';
+
+// Baris events server -> entri riwayat UI (tanggal & jam dihitung dari waktu asli).
+const mapWateringEvent = (e: ApiWateringEvent): WaterLogEntry => {
+  const d = new Date(e.started_at);
+  const now = new Date();
+  const yesterday = new Date(now.getTime() - 86400000);
+  const p2 = (n: number) => String(n).padStart(2, '0');
+  const tgl = `${d.getDate()} ${BULAN[d.getMonth()]} ${d.getFullYear()}`;
+  const dateGroup = d.toDateString() === now.toDateString()
+    ? `Hari Ini — ${tgl}`
+    : d.toDateString() === yesterday.toDateString()
+      ? `Kemarin — ${tgl}`
+      : tgl;
+  const jam = d.getHours();
+  const bagian = jam < 11 ? 'Pagi' : jam < 15 ? 'Siang' : jam < 18 ? 'Sore' : 'Malam';
+  const durasi = Math.round(Number(e.duration_min ?? 0));
+  return {
+    id: e.id,
+    petakId: e.petak_id,
+    petakName: e.petak_name,
+    variety: '',
+    dateGroup,
+    timeStr: `Pukul ${p2(jam)}.${p2(d.getMinutes())} ${bagian}`,
+    shortDate: `${d.getDate()} ${BULAN[d.getMonth()]}, ${p2(jam)}.${p2(d.getMinutes())} ${bagian}`,
+    durationMinutes: durasi,
+    mode: e.trigger === 'manual' ? 'Siram Sendiri' : 'Otomatis',
+    waterVolumeLiters: Number(e.water_liters ?? durasi * 2),
+    at: e.started_at,
+  };
+};
+
 export default function App() {
   const [currentTab, setCurrentTab] = useState<TabType>('beranda');
   const [showAllLogs, setShowAllLogs] = useState(false);
@@ -47,7 +86,16 @@ export default function App() {
   const [selectedPetakId, setSelectedPetakId] = useState<string>('petak-a');
   const [sevenDayPoints, setSevenDayPoints] = useState<DayMoisturePoint[]>(INITIAL_7_DAYS);
   const [logs, setLogs] = useState<WaterLogEntry[]>(INITIAL_LOGS);
-  const [settings, setSettings] = useState<SettingsState>(INITIAL_SETTINGS);
+  const [settings, setSettings] = useState<SettingsState>(() => {
+    // Setelan dibaca dari perangkat, bukan nilai contoh yang hilang tiap reload.
+    try {
+      const saved = localStorage.getItem(SETTINGS_KEY);
+      if (saved) return { ...INITIAL_SETTINGS, ...(JSON.parse(saved) as Partial<SettingsState>) };
+    } catch {
+      // JSON rusak / localStorage diblokir: pakai default
+    }
+    return INITIAL_SETTINGS;
+  });
 
   // UI display options
   const [fontSizePercent, setFontSizePercent] = useState<number>(() => {
@@ -95,9 +143,26 @@ export default function App() {
     });
   };
 
+  // Riwayat siram nyata dari server (GET /api/watering-events).
+  const reloadLogs = () => {
+    void fetchWateringEvents(200).then((events) => {
+      if (!events) return;
+      setLogs(events.map(mapWateringEvent));
+    });
+  };
+
   useEffect(() => {
     reloadPetaks();
+    reloadLogs();
   }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    } catch {
+      // mode privat / kuota penuh: abaikan
+    }
+  }, [settings]);
   const mainRef = useState<HTMLDivElement | null>(null);
 
   // Read URL params / hash slug if any
@@ -253,19 +318,33 @@ export default function App() {
 
     // 2. Prepend entry into logs
     const target = petaks.find((p) => p.id === petakId) || wateringTargetPetak;
+    const nowW = new Date();
+    const p2w = (n: number) => String(n).padStart(2, '0');
+    const jamW = nowW.getHours();
+    const bagianW = jamW < 11 ? 'Pagi' : jamW < 15 ? 'Siang' : jamW < 18 ? 'Sore' : 'Malam';
     const newLog: WaterLogEntry = {
       id: `log-${Date.now()}`,
       petakId: target.id,
       petakName: target.name,
       variety: target.variety,
-      dateGroup: 'Hari Ini — 28 Okt 2024',
-      timeStr: 'Pukul 17.45 Sore',
-      shortDate: '28 Okt, 17.45 Sore',
+      dateGroup: `Hari Ini — ${nowW.getDate()} ${BULAN[nowW.getMonth()]} ${nowW.getFullYear()}`,
+      timeStr: `Pukul ${p2w(jamW)}.${p2w(nowW.getMinutes())} ${bagianW}`,
+      shortDate: `${nowW.getDate()} ${BULAN[nowW.getMonth()]}, ${p2w(jamW)}.${p2w(nowW.getMinutes())} ${bagianW}`,
+      at: nowW.toISOString(),
       durationMinutes: duration,
       mode: 'Siram Sendiri',
       waterVolumeLiters: duration * 2,
     };
     setLogs((prev) => [newLog, ...prev]);
+
+    // Catat ke server (kalau login) lalu tarik ulang riwayat nyata.
+    void createWateringEvent({
+      petakId: target.id,
+      trigger: 'manual',
+      status: 'done',
+      durationMinutes: duration,
+      waterLiters: duration * 2,
+    }).then(() => reloadLogs());
 
     // 3. Update chart point Min 28
     setSevenDayPoints((prev) =>
@@ -296,6 +375,7 @@ export default function App() {
               ? `Jadwal otomatis ${p.name} diaktifkan`
               : `Jadwal otomatis ${p.name} dinonaktifkan`
           );
+          void patchPetak(p.id, { autoWater: nextState });
           return { ...p, autoWatering: nextState };
         }
         return p;
@@ -531,7 +611,19 @@ export default function App() {
               {currentTab === 'pengaturan' && (
                 <SettingsScreen
                   settings={settings}
-                  onUpdateSettings={(newVals) => setSettings((s) => ({ ...s, ...newVals }))}
+                  petaks={petaks}
+                  onDeviceAdded={() => {
+                    reloadPetaks();
+                    reloadLogs();
+                  }}
+                  onUpdateSettings={(newVals) => {
+                    setSettings((s) => ({ ...s, ...newVals }));
+                    // Ambang kering ikut dikirim ke server: acuan pompa otomatis.
+                    const threshold = newVals.dryThreshold;
+                    if (typeof threshold === 'number') {
+                      petaks.forEach((p) => void patchPetak(p.id, { dryThreshold: threshold }));
+                    }
+                  }}
                   onResetSettings={() => {
                     setSettings(INITIAL_SETTINGS);
                     showToast('Pengaturan dikembalikan ke setelan pabrik');

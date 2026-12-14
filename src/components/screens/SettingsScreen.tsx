@@ -15,10 +15,13 @@ import {
   Key,
 } from 'lucide-react';
 import { LocationBar } from '../LocationBar';
+import { createPetak } from '../../utils/dataApi';
 import { PetakData, SettingsState } from '../../types';
 
 interface SettingsScreenProps {
   settings: SettingsState;
+  petaks: PetakData[];
+  onDeviceAdded: () => void;
   onUpdateSettings: (newSettings: Partial<SettingsState>) => void;
   onResetSettings: () => void;
   onOpenDeviceModal: (petak?: PetakData, isPump?: boolean, isAddingNew?: boolean) => void;
@@ -31,6 +34,8 @@ interface SettingsScreenProps {
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   settings,
+  petaks,
+  onDeviceAdded,
   onUpdateSettings,
   onResetSettings,
   onOpenDeviceModal,
@@ -47,6 +52,33 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
     onUpdateSettings({ whatsappNumber: phoneInput });
     setPhoneSavedToast(true);
     setTimeout(() => setPhoneSavedToast(false), 2500);
+  };
+
+  // Tambah alat: simpan ke server (POST /api/petaks), token tampil sekali.
+  const [addOpen, setAddOpen] = useState(false);
+  const [newName, setNewName] = useState('');
+  const [newUid, setNewUid] = useState('');
+  const [addBusy, setAddBusy] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
+  const [issued, setIssued] = useState<{ deviceUid: string; deviceToken: string } | null>(null);
+
+  const handleCreateDevice = async () => {
+    if (!newName.trim() || !newUid.trim()) {
+      setAddError('Nama petak dan Device UID wajib diisi.');
+      return;
+    }
+    setAddBusy(true);
+    setAddError(null);
+    const res = await createPetak({ name: newName.trim(), deviceUid: newUid.trim() });
+    setAddBusy(false);
+    if (!res.ok) {
+      setAddError(res.error ?? 'Gagal menyimpan alat. Pastikan sudah login.');
+      return;
+    }
+    setIssued({ deviceUid: res.petak?.device_uid ?? newUid.trim(), deviceToken: res.deviceToken ?? '' });
+    setNewName('');
+    setNewUid('');
+    onDeviceAdded();
   };
 
 
@@ -74,6 +106,49 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
         {/* List of hardware */}
         <div className="md:col-span-2 grid md:grid-cols-2 gap-2 md:gap-3">
+          {/* Petak nyata dari akun (GET /api/petaks) */}
+          {petaks.map((petak) => {
+            const belumTerhubung = petak.lastWatered === 'Belum pernah terhubung';
+            return (
+              <button
+                key={petak.id}
+                onClick={() => onOpenDeviceModal(petak, false, false)}
+                className="w-full bg-white dark:bg-[#1e2220] rounded-2xl p-3 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs flex items-center justify-between hover:border-[#1b5e20] transition-colors text-left cursor-pointer group"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-[#f2f4f2] dark:bg-[#252a27] text-[#41493e] dark:text-[#c4e9c2] flex items-center justify-center shrink-0">
+                    <Radio className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-[13.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
+                        {petak.name}
+                      </span>
+                      <span className={`px-2 py-0.5 rounded-full text-[9.5px] font-bold ${belumTerhubung ? 'bg-[#ffdad6] text-[#b71c1c]' : 'bg-[#c7ecc5] text-[#022109]'}`}>
+                        {belumTerhubung ? 'Belum Terhubung' : 'Aktif'}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-[#5a6167] dark:text-[#9aa399] mt-0.5">
+                      {petak.lastWatered}
+                    </div>
+                    <div className="flex items-center gap-1 text-[10px] text-[#1b5e20] dark:text-[#81c784] font-semibold mt-1">
+                      <Globe className="w-3 h-3" />
+                      <span className="truncate max-w-[200px]">{petak.sensorId}</span>
+                    </div>
+                  </div>
+                </div>
+                <ChevronRight className="w-4 h-4 text-[#5a6167] group-hover:text-[#1b5e20]" />
+              </button>
+            );
+          })}
+          {petaks.length === 0 && (
+            <div className="md:col-span-2 rounded-2xl border border-dashed border-[#c8d6c8] dark:border-[#33503a] bg-white dark:bg-[#1a231c] px-4 py-5 text-center">
+              <p className="text-[12px] text-[#5a6167] dark:text-[#9aa399]">
+                Belum ada alat. Tekan Tambah Alat untuk mendaftarkan UID perangkat.
+              </p>
+            </div>
+          )}
+
           {/* Mesin Air Kebun */}
           <button
             onClick={() => onOpenDeviceModal(undefined, true, false)}
@@ -111,12 +186,54 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           {/* Tombol tambah alat di bawah daftar */}
           <button
             type="button"
-            onClick={() => onOpenDeviceModal(undefined, false, true)}
+            onClick={() => {
+              setAddOpen((v) => !v);
+              setAddError(null);
+            }}
             className="md:col-span-2 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl border-2 border-dashed border-[#1b5e20] dark:border-[#81c784] text-[#1b5e20] dark:text-[#81c784] hover:bg-[#e8f5e9]/70 dark:hover:bg-[#1b3d22]/30 font-bold text-[12px] transition-all cursor-pointer"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Tambah Alat</span>
           </button>
+
+          {/* Form daftar alat: nama petak + Device UID */}
+          {addOpen && (
+            <div className="md:col-span-2 bg-white dark:bg-[#1e2220] rounded-2xl p-4 border border-[#e0e0e0] dark:border-[#2c332e] space-y-2.5">
+              <p className="text-[12px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">Daftarkan Alat Baru</p>
+              <input
+                value={newName}
+                onChange={(e) => setNewName(e.target.value)}
+                placeholder="Nama petak (mis. Petak A)"
+                className="w-full bg-[#f8faf8] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] rounded-xl px-3 py-2 text-xs text-[#1a1c1e] dark:text-[#eff1ef] focus:outline-none focus:border-[#1b5e20]"
+              />
+              <input
+                value={newUid}
+                onChange={(e) => setNewUid(e.target.value)}
+                placeholder="Device UID (mis. KP-ESP32-01)"
+                className="w-full bg-[#f8faf8] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] rounded-xl px-3 py-2 text-xs font-mono text-[#1a1c1e] dark:text-[#eff1ef] focus:outline-none focus:border-[#1b5e20]"
+              />
+              {addError && <p className="text-[11px] text-[#b71c1c] font-semibold">{addError}</p>}
+              <button
+                onClick={handleCreateDevice}
+                disabled={addBusy}
+                className="w-full h-10 rounded-xl bg-[#1b5e20] text-white font-bold text-xs disabled:opacity-60"
+              >
+                {addBusy ? 'Menyimpan...' : 'Simpan & Terbitkan Token Alat'}
+              </button>
+              {issued && (
+                <div className="p-2.5 rounded-xl bg-[#f5f7f5] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] space-y-1">
+                  <div className="font-mono text-[11px] break-all text-[#1a1c1e] dark:text-[#eff1ef]">
+                    UID: {issued.deviceUid}
+                    <br />
+                    Token: {issued.deviceToken}
+                  </div>
+                  <p className="text-[10.5px] text-[#5a6167] dark:text-[#9aa399]">
+                    Token hanya tampil sekali. Simpan di perangkat keras.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
 
         </div>
       </div>

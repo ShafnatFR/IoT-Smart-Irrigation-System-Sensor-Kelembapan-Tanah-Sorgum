@@ -33,6 +33,16 @@ export const AllLogsScreen: React.FC<AllLogsScreenProps> = ({
     if (modeFilter !== 'Semua' && log.mode !== modeFilter) {
       return false;
     }
+    // "Pilih Tanggal" belum punya date input: tampilkan semua (filter bulan tetap jalan).
+    if (timeFilter === 'Bulan Ini' || timeFilter === 'Bulan Lalu') {
+      if (!log.at) return false;
+      const d = new Date(log.at);
+      const now = new Date();
+      const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const isThisMonth = d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+      const isPrevMonth = d.getFullYear() === prev.getFullYear() && d.getMonth() === prev.getMonth();
+      if (timeFilter === 'Bulan Ini' ? !isThisMonth : !isPrevMonth) return false;
+    }
     return true;
   });
 
@@ -60,7 +70,9 @@ export const AllLogsScreen: React.FC<AllLogsScreenProps> = ({
             className="w-full bg-[#f8faf8] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] rounded-xl px-3 py-2 text-xs font-bold text-[#1a1c1e] dark:text-[#eff1ef] focus:outline-none focus:border-[#1b5e20]"
           >
             <option value="Semua Petak">Semua Petak</option>
-            <option value="Petak A">Petak A</option>
+            {Array.from(new Set(logs.map((l) => l.petakName))).map((name) => (
+              <option key={name} value={name}>{name}</option>
+            ))}
           </select>
         </div>
 
@@ -141,7 +153,7 @@ export const AllLogsScreen: React.FC<AllLogsScreenProps> = ({
               Laporan Ringkas
             </span>
             <h3 className="text-[15px] font-extrabold text-[#1a1c1e] dark:text-[#eff1ef] leading-tight">
-              Total 18 Kali Disiram
+              Total {filteredLogs.length} Kali Disiram
             </h3>
             <p className="text-[11px] text-[#1b5e20] dark:text-[#81c784] font-medium mt-0.5">
               Tanaman Terawat Baik
@@ -167,6 +179,13 @@ export const AllLogsScreen: React.FC<AllLogsScreenProps> = ({
               </tr>
             </thead>
             <tbody className="divide-y divide-[#f0f2f0] dark:divide-[#2c332e]">
+              {filteredLogs.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="px-4 md:px-5 py-8 text-center text-[#5a6167] dark:text-[#9aa399]">
+                    Belum ada catatan siram. Riwayat muncul setelah pompa dijalankan.
+                  </td>
+                </tr>
+              )}
               {Object.entries(groupedLogs).map(([dateGroup, items]) =>
                 items.map((log, li) => {
                   const isAuto = log.mode === 'Otomatis';

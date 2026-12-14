@@ -186,6 +186,95 @@ export async function rotateDeviceToken(
 }
 
 /**
+ * Daftarkan alat/petak baru milik user yang login (POST /api/petaks).
+ * Token alat hanya dikirim sekali oleh server.
+ */
+export async function createPetak(input: {
+  name: string;
+  variety?: string | null;
+  deviceUid: string;
+}): Promise<{
+  ok: boolean;
+  error?: string;
+  deviceToken?: string;
+  petak?: { id: string; name: string; device_uid: string | null };
+}> {
+  const { res, data } = await postJson('/api/petaks', input);
+  if (!res) return { ok: false, error: 'Tidak bisa menghubungi server.' };
+  if (!res.ok) return { ok: false, error: readError(data) ?? `Server menolak (${res.status})` };
+  const body = data as { petak?: { id: string; name: string; device_uid: string | null } } | null;
+  return { ok: true, petak: body?.petak, deviceToken: readString(data, 'deviceToken') };
+}
+
+/** Satu baris events penyiraman dari server (GET /api/watering-events). */
+export interface ApiWateringEvent {
+  id: string;
+  petak_id: string;
+  petak_name: string;
+  trigger: 'manual' | 'schedule' | 'auto';
+  status: 'running' | 'done' | 'stopped';
+  duration_min: number | null;
+  water_liters: number | null;
+  started_at: string;
+  finished_at: string | null;
+}
+
+/**
+ * Riwayat penyiraman milik user yang login.
+ * @returns [] kalau sukses tapi kosong, null kalau gagal/belum login.
+ */
+export async function fetchWateringEvents(limit = 100): Promise<ApiWateringEvent[] | null> {
+  try {
+    const res = await fetch(`/api/watering-events?limit=${Math.min(500, Math.max(1, limit))}`, {
+      credentials: 'include',
+      signal: AbortSignal.timeout(8000),
+    });
+    const type = res.headers.get('content-type') ?? '';
+    if (!type.includes('application/json')) return null;
+    if (!res.ok) return null;
+    const data = await res.json();
+    const rows: ApiWateringEvent[] = Array.isArray(data?.events) ? data.events : [];
+    return rows.filter((r) => r && typeof r.id === 'string');
+  } catch {
+    return null;
+  }
+}
+
+/** Catat satu events penyiraman. Best-effort: gagal tidak mengganggu UI. */
+export async function createWateringEvent(input: {
+  petakId: string;
+  trigger: 'manual' | 'schedule' | 'auto';
+  status: 'running' | 'done' | 'stopped';
+  durationMinutes?: number;
+  waterLiters?: number;
+}): Promise<boolean> {
+  const { res } = await postJson('/api/watering-events', input);
+  return Boolean(res && res.ok);
+}
+
+/**
+ * Ubah setelan petak (ambang kering / siram otomatis).
+ * Best-effort: false kalau belum login atau server menolak.
+ */
+export async function patchPetak(
+  petakId: string,
+  patch: { dryThreshold?: number; autoWater?: boolean }
+): Promise<boolean> {
+  try {
+    const res = await fetch(`/api/petaks/${encodeURIComponent(petakId)}`, {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(patch),
+      signal: AbortSignal.timeout(8000),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Ambil kelembapan terakhir (1 jam) untuk banyak petak secara paralel.
  * Dibatasi maks 10 petak sekaligus.
  * @returns Record<petakId, moisture> — petak tanpa data tidak masuk objek.
