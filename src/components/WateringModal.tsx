@@ -51,6 +51,17 @@ export const WateringModal: React.FC<WateringModalProps> = ({
   pumpPhaseRef.current = pumpPhase;
   // Koneksi alat menurut server: true online, false offline, null belum tahu / gagal cek.
   const [deviceOnline, setDeviceOnline] = useState<boolean | null>(null);
+  // Cek status gagal berturut-turut (server restart / jaringan HP). 1-2 kali gagal = abaikan,
+  // tetap pakai status terakhir; >= 3 kali baru diberi tahu.
+  const [statusFails, setStatusFails] = useState(0);
+  const noteStatus = (s: { online?: boolean } | null) => {
+    if (!s) {
+      setStatusFails((n) => n + 1);
+      return;
+    }
+    setStatusFails(0);
+    setDeviceOnline(s.online ?? null);
+  };
 
   useEffect(() => {
     if (!isOpen) {
@@ -61,6 +72,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
       setServerError(null);
       setPumpPhase('idle');
       setDeviceOnline(null);
+      setStatusFails(0);
       return;
     }
 
@@ -104,8 +116,9 @@ export const WateringModal: React.FC<WateringModalProps> = ({
     let stopped = false;
     const check = async () => {
       const s = await fetchPumpStatus(petak.id);
-      if (stopped || !s) return;
-      setDeviceOnline(s.online ?? null);
+      if (stopped) return;
+      noteStatus(s);
+      if (!s) return;
       const cmd = s.command;
       if (s.running) {
         if (cmd?.action === 'start' && cmd.status === 'acked') setPumpPhase('on');
@@ -145,7 +158,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
     let stopped = false;
     const check = async () => {
       const s = await fetchPumpStatus(petak.id);
-      if (!stopped) setDeviceOnline(s ? (s.online ?? null) : null);
+      if (!stopped) noteStatus(s);
     };
     void check();
     const t = setInterval(check, 2000);
@@ -205,6 +218,8 @@ export const WateringModal: React.FC<WateringModalProps> = ({
   const onPrimary = () => (isRunning ? (canPause ? setIsRunning(false) : undefined) : startBlocked ? undefined : void handleStart());
   const statusText = isDemo
     ? 'Mode contoh — tidak terhubung ke alat'
+    : statusFails >= 3
+      ? 'Server tidak bisa dihubungi, mencoba lagi…'
     : deviceOnline === false && isRunning
       ? 'Koneksi alat terputus — pompa mati otomatis maks. 60 dtk'
     : deviceOnline === false
