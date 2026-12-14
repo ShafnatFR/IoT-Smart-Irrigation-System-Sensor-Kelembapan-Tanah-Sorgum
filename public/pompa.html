@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Kontrol Pompa - Kebun Pintar</title>
+<style>
+  :root { --hijau:#14532d; --hijau2:#166534; --merah:#b91c1c; --abu:#5a6167; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background:#f3f6f2; color:#1f2a22; }
+  header { background:var(--hijau); color:#fff; padding:16px 20px; }
+  header h1 { margin:0; font-size:18px; }
+  header p { margin:4px 0 0; font-size:13px; opacity:.85; }
+  main { max-width:480px; margin:0 auto; padding:16px; }
+  .kartu { background:#fff; border-radius:16px; padding:16px; margin-bottom:14px; box-shadow:0 1px 3px rgba(0,0,0,.08); }
+  label { font-size:13px; color:var(--abu); display:block; margin-bottom:6px; }
+  select { width:100%; padding:12px; border-radius:12px; border:1px solid #cfd8cf; font-size:16px; background:#fff; }
+  .baris { display:flex; justify-content:space-between; align-items:center; padding:6px 0; font-size:15px; }
+  .baris span:first-child { color:var(--abu); }
+  .titik { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; vertical-align:middle; }
+  .on { background:#16a34a; } .off { background:#9ca3af; }
+  .durasi { display:flex; gap:8px; }
+  .durasi button { flex:1; padding:10px; border-radius:12px; border:1px solid #cfd8cf; background:#fff; font-size:15px; cursor:pointer; }
+  .durasi button.aktif { background:var(--hijau2); color:#fff; border-color:var(--hijau2); }
+  .aksi { display:flex; gap:10px; margin-top:14px; }
+  .aksi button { flex:1; padding:16px; font-size:17px; font-weight:700; border:0; border-radius:14px; color:#fff; cursor:pointer; }
+  #mulai { background:var(--hijau); } #stop { background:var(--merah); }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  .pompa { text-align:center; font-size:22px; font-weight:800; padding:10px 0 2px; }
+  .sisa { text-align:center; font-size:14px; color:var(--abu); min-height:20px; }
+  #pesan { font-size:14px; min-height:20px; margin-top:10px; }
+  .err { color:var(--merah); } .ok { color:var(--hijau2); }
+  .login { display:block; text-align:center; padding:14px; background:var(--hijau); color:#fff; border-radius:14px; text-decoration:none; font-weight:700; }
+  .catatan { font-size:12px; color:var(--abu); line-height:1.5; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Kontrol Pompa</h1>
+  <p id="user">Memuat...</p>
+</header>
+<main>
+  <div id="belumLogin" class="kartu hidden">
+    <p>Masuk dulu untuk mengontrol pompa.</p>
+    <a class="login" href="/api/auth/google">Masuk dengan Google</a>
+    <p class="catatan">Setelah login kamu dibawa ke beranda. Buka lagi halaman <b>/pompa.html</b>.</p>
+  </div>
+
+  <div id="panel" class="hidden">
+    <div class="kartu">
+      <label for="alat">Alat</label>
+      <select id="alat"></select>
+      <div class="baris"><span>Koneksi alat</span><span id="online">-</span></div>
+      <div class="baris"><span>UID</span><span id="uid">-</span></div>
+    </div>
+
+    <div class="kartu">
+      <div class="pompa" id="pompa">-</div>
+      <div class="sisa" id="sisa"></div>
+    </div>
+
+    <div class="kartu">
+      <label>Durasi</label>
+      <div class="durasi" id="durasi">
+        <button data-m="5" class="aktif">5 mnt</button>
+        <button data-m="10">10 mnt</button>
+        <button data-m="15">15 mnt</button>
+      </div>
+      <div class="aksi">
+        <button id="mulai">Mulai</button>
+        <button id="stop">Stop</button>
+      </div>
+      <div id="pesan"></div>
+    </div>
+
+    <p class="catatan">
+      Pompa menerima perintah dalam ±5 detik. Pompa mati otomatis saat durasi habis
+      (maks 15 menit) atau kalau alat putus dari server lebih dari 60 detik.<br />
+      <b>Keselamatan:</b> jangan menyalakan pompa saat ada orang memegang rangkaian 220 V / kolam.
+    </p>
+  </div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let petaks = [];
+let durasi = 5;
+let sibuk = false;
+
+const api = async (path, opts = {}) => {
+  const res = await fetch(path, {
+    credentials: 'include',
+    ...opts,
+    headers: { 'Content-Type': 'application/json', ...(opts.headers || {}) },
+  });
+  let data = null;
+  try { data = await res.json(); } catch {}
+  return { res, data };
+};
+
+const pesan = (teks, jenis = '') => { $('pesan').textContent = teks; $('pesan').className = jenis; };
+const pilihan = () => petaks.find((p) => p.id === $('alat').value);
+
+async function muat() {
+  const { data: me } = await api('/api/me');
+  if (!me || !me.user) {
+    $('user').textContent = 'Belum masuk';
+    $('belumLogin').classList.remove('hidden');
+    return;
+  }
+  $('user').textContent = me.user.email;
+  const { res, data } = await api('/api/petaks');
+  if (!res.ok) { pesan('Gagal memuat alat.', 'err'); return; }
+  petaks = data.petaks || [];
+  $('panel').classList.remove('hidden');
+  if (!petaks.length) { pesan('Akun ini belum punya alat. Buat di menu Admin.', 'err'); return; }
+  $('alat').replaceChildren(...petaks.map((p) => new Option(p.name, p.id)));
+  await segarkan();
+  setInterval(segarkan, 3000);
+}
+
+async function segarkan() {
+  const { data } = await api('/api/petaks');
+  if (data && data.petaks) petaks = data.petaks;
+  const p = pilihan();
+  if (!p) return;
+  const detik = p.last_seen_at ? (Date.now() - new Date(p.last_seen_at).getTime()) / 1000 : Infinity;
+  const online = detik < 20;
+  $('online').innerHTML = `<span class="titik ${online ? 'on' : 'off'}"></span>${online ? 'Online' : 'Offline'}`;
+  $('uid').textContent = p.device_uid || '-';
+
+  const { data: ev } = await api('/api/watering-events?limit=20');
+  const jalan = (ev && ev.events || []).find((e) => e.petak_id === p.id && e.status === 'running');
+  if (jalan) {
+    const selesai = new Date(jalan.started_at).getTime() + (jalan.duration_min || 0) * 60000;
+    const sisa = Math.max(0, Math.round((selesai - Date.now()) / 1000));
+    $('pompa').textContent = 'POMPA MENYALA';
+    $('pompa').style.color = '#166534';
+    $('sisa').textContent = `Sisa ±${Math.floor(sisa / 60)}:${String(sisa % 60).padStart(2, '0')}`;
+  } else {
+    $('pompa').textContent = 'POMPA MATI';
+    $('pompa').style.color = '#5a6167';
+    $('sisa').textContent = '';
+  }
+  if (!sibuk) {
+    $('mulai').disabled = Boolean(jalan) || !online;
+    $('stop').disabled = !jalan;
+  }
+}
+
+async function kirim(action) {
+  const p = pilihan();
+  if (!p) return;
+  sibuk = true;
+  $('mulai').disabled = $('stop').disabled = true;
+  pesan(action === 'start' ? 'Mengirim perintah nyala...' : 'Mengirim perintah stop...');
+  const body = action === 'start' ? { action, duration_min: durasi } : { action };
+  const { res, data } = await api(`/api/petaks/${encodeURIComponent(p.id)}/water`, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+  sibuk = false;
+  if (res.ok) pesan(action === 'start' ? 'Perintah terkirim. Pompa menyala ±5 detik lagi.' : 'Perintah stop terkirim.', 'ok');
+  else pesan((data && data.error) || `Ditolak server (${res.status}).`, 'err');
+  segarkan();
+}
+
+$('durasi').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  durasi = Number(b.dataset.m);
+  document.querySelectorAll('#durasi button').forEach((x) => x.classList.toggle('aktif', x === b));
+});
+$('alat').addEventListener('change', segarkan);
+$('mulai').addEventListener('click', () => kirim('start'));
+$('stop').addEventListener('click', () => kirim('stop'));
+muat();
+</script>
+</body>
+</html>
