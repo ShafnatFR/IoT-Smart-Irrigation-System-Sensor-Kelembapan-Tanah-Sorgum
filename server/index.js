@@ -220,9 +220,10 @@ const sweepFinishedWaterings = async (petakId, q = db) => {
   );
 };
 
-// Alat dianggap ONLINE kalau menghubungi server dalam DEVICE_ONLINE_S terakhir
-// (long-poll balik tiap ~20 dtk, firmware lama poll tiap 5 dtk).
-const DEVICE_ONLINE_S = 45;
+// Alat dianggap ONLINE kalau menghubungi server dalam DEVICE_ONLINE_S terakhir.
+// Long-poll ditahan maks LONG_POLL_MAX_S (5 dtk) -> alat "berdetak" tiap ~5-6 dtk,
+// jadi alat mati/putus terdeteksi offline dalam ~12 dtk. Firmware lama poll tiap 5 dtk.
+const DEVICE_ONLINE_S = 12;
 // Lewat batas ini alat pasti sudah mematikan pompa sendiri (FAILSAFE 60 dtk) -> sesi ditutup.
 const DEVICE_LOST_S = 75;
 const isOnlineSql = `(last_seen_at IS NOT NULL AND last_seen_at > now() - interval '${DEVICE_ONLINE_S} seconds')`;
@@ -837,7 +838,9 @@ const reconcileWithDevice = async (petakId, report, q) => {
 // Perintah sampai ke alat < 1 dtk tanpa polling rapat. Tanpa ?wait = perilaku lama.
 // Cukup in-memory: backend berjalan 1 proses PM2. Restart server = request putus,
 // alat langsung poll lagi.
-const LONG_POLL_MAX_S = 25;
+// Sengaja pendek: tiap balikan poll = detak "online". Alat boleh minta ?wait=20,
+// server tetap membatasi ke nilai ini (tanpa perlu upload firmware).
+const LONG_POLL_MAX_S = 5;
 const LONG_POLL_MAX_WAITERS = 2; // per petak; token alat tidak bisa menumpuk request menggantung
 const commandWaiters = new Map(); // petakId -> Set<wake()>
 const notifyCommand = (petakId) => {

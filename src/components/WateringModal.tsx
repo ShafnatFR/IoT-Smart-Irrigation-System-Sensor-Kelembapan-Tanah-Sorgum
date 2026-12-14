@@ -130,7 +130,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
     let t: ReturnType<typeof setTimeout>;
     const loop = async () => {
       await check();
-      if (!stopped) t = setTimeout(loop, pumpPhaseRef.current === 'on' ? 3000 : 1000);
+      if (!stopped) t = setTimeout(loop, pumpPhaseRef.current === 'on' ? 2000 : 1000);
     };
     void loop();
     return () => {
@@ -139,7 +139,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
     };
   }, [isOpen, serverSession, petak.id]);
 
-  // Sebelum mulai: cek koneksi alat tiap 3 dtk. Mulai hanya boleh kalau alat ONLINE.
+  // Sebelum mulai: cek koneksi alat tiap 2 dtk. Mulai hanya boleh kalau alat ONLINE.
   useEffect(() => {
     if (!isOpen || isDemo || serverSession) return;
     let stopped = false;
@@ -148,7 +148,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
       if (!stopped) setDeviceOnline(s ? (s.online ?? null) : null);
     };
     void check();
-    const t = setInterval(check, 3000);
+    const t = setInterval(check, 2000);
     return () => {
       stopped = true;
       clearInterval(t);
