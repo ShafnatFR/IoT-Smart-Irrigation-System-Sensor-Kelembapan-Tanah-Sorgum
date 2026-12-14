@@ -46,8 +46,8 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
   onSavePetakApi,
   onSavePumpApi,
   onAddNewDevice,
-  pumpApiEndpoint = 'https://api.kebunpintar.id/v1/actuators/pump-main',
-  pumpApiToken = 'tok_pump_relay_sec11w',
+  pumpApiEndpoint = '',
+  pumpApiToken = '',
 }) => {
   // Form states for existing petak
   const [endpointInput, setEndpointInput] = useState('');
@@ -405,7 +405,7 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
                   <span className="text-[#5a6167] dark:text-[#9aa399]">Status Hardware:</span>
                   <span className="font-semibold text-[#1b5e20] dark:text-[#81c784] flex items-center gap-1">
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    {isPump ? 'Relai Normal / Siap Pakai' : `Aktif • Baterai ${petak?.battery}% • ${petak?.signalStrength}`}
+                    {isPump ? 'Relai Normal / Siap Pakai' : (petak?.battery !== undefined && petak.battery >= 0 ? `Aktif • Baterai ${petak.battery}% • ${petak.signalStrength}` : `Aktif • ${petak?.signalStrength ?? '-'}`)}
                   </span>
                 </div>
                 {!isPump && petak && (

@@ -10,6 +10,7 @@ type ApiPetak = {
   last_moisture: number | null;
   last_seen_at: string | null;
   latest_moisture: number | null;
+  battery: number | null;
 };
 
 const lastSeenText = (iso: string | null): string => {
@@ -31,10 +32,11 @@ const mapApiPetak = (p: ApiPetak, index: number): PetakData => ({
   moisture: Number(p.latest_moisture ?? p.last_moisture ?? 0),
   lastWatered: lastSeenText(p.last_seen_at),
   autoWatering: Boolean(p.auto_water),
-  battery: 100,
+  battery: p.battery === null || p.battery === undefined ? -1 : Number(p.battery),
   signalStrength: p.last_seen_at ? 'Kuat' : 'Cukup',
   sensorId: p.device_uid ?? '-',
   hardwareModel: 'Perangkat IoT Kebun',
+  dryThreshold: p.dry_threshold === null || p.dry_threshold === undefined ? undefined : Number(p.dry_threshold),
   temperature: 0,
   apiEndpoint: p.device_uid ? `POST /api/readings (x-device-uid: ${p.device_uid})` : undefined,
 });

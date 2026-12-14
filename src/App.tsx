@@ -47,7 +47,7 @@ const NoDeviceNotice = () => (
 );
 
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-const SETTINGS_KEY = 'kebun_settings';
+const SETTINGS_KEY = 'kebun_settings_v2'; // v2: nilai contoh palsu (apiUrl/apiKey/pumpApi) dibuang
 
 // Baris events server -> entri riwayat UI (tanggal & jam dihitung dari waktu asli).
 const mapWateringEvent = (e: ApiWateringEvent): WaterLogEntry => {
@@ -138,6 +138,11 @@ export default function App() {
     void fetchPetaks().then((list) => {
       if (!list) return;
       setPetaks(list);
+      // Ambang kering di Pengaturan mengikuti nilai di server (petaks.dry_threshold).
+      const serverThreshold = list.find((p) => typeof p.dryThreshold === 'number')?.dryThreshold;
+      if (typeof serverThreshold === 'number') {
+        setSettings((s) => (s.dryThreshold === serverThreshold ? s : { ...s, dryThreshold: serverThreshold }));
+      }
       setSelectedPetakId((prev) => (list.some((p) => p.id === prev) ? prev : list[0]?.id ?? ''));
       setWateringTargetPetak((prev) => list.find((p) => p.id === prev.id) ?? list[0] ?? prev);
     });
@@ -210,7 +215,8 @@ export default function App() {
       setShowAllLogs(parsed.showAllLogs);
     };
     window.addEventListener('hashchange', onHashChange);
-    return () => window.removeEventListener('hashchange', onHashChange);
+
+  return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
   // Functional Font Size Scaling (live update via left-right slider)
@@ -418,6 +424,11 @@ export default function App() {
   };
 
   const countDryPetaks = petaks.filter((p) => p.moisture < 30).length;
+
+  // Petak terkering dipakai untuk pratinjau pesan WhatsApp (bukan id contoh 'petak-a').
+  const driestPetak = petaks.length
+    ? petaks.reduce((a, b) => (b.moisture < a.moisture ? b : a))
+    : null;
 
   return (
     <div
@@ -677,9 +688,9 @@ export default function App() {
           onClose={() => setWhatsAppModalOpen(false)}
           phoneNumber={settings.whatsappNumber}
           messageText={formatWhatsAppMessage(
-            petaks.find((p) => p.id === 'petak-a')?.name ?? 'Petak A',
-            petaks.find((p) => p.id === 'petak-a')?.variety ?? 'Tanaman',
-            petaks.find((p) => p.id === 'petak-a')?.moisture || 24,
+            driestPetak?.name ?? 'Belum ada petak terdaftar',
+            driestPetak?.variety ?? 'Tanaman',
+            driestPetak?.moisture ?? 0,
             settings.dryThreshold
           )}
         />

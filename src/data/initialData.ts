@@ -104,17 +104,19 @@ export const INITIAL_LOGS: WaterLogEntry[] = [
   },
 ];
 
+// Nilai awal netral: tidak ada endpoint/token contoh yang tampil seolah data nyata.
+// Nilai awal netral: tidak ada endpoint/token contoh yang tampil seolah data nyata.
 export const INITIAL_SETTINGS: SettingsState = {
-  apiUrl: 'https://api.kebunpintar.id/v1',
-  apiKey: '••••••••••••••••••••',
+  apiUrl: '',
+  apiKey: '',
   dryThreshold: 30,
-  enableWhatsApp: true,
-  whatsappNumber: '+62 812-3456-7890',
-  autoCutoffEmptyTank: true,
-  tankWaterLevel: 88,
-  isDeviceConnected: true,
-  lastPingMs: 38,
-  pumpApiEndpoint: 'https://api.kebunpintar.id/v1/actuators/pump-main',
-  pumpApiToken: 'tok_pump_relay_sec11w',
+  enableWhatsApp: false,
+  whatsappNumber: '',
+  autoCutoffEmptyTank: false,
+  tankWaterLevel: 0,
+  isDeviceConnected: false,
+  lastPingMs: 0,
+  pumpApiEndpoint: '',
+  pumpApiToken: '',
   riwayatTampilan: 'tabel',
 };

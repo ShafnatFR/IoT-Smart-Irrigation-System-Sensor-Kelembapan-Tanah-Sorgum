@@ -82,6 +82,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   };
 
 
+  // Status koneksi dihitung dari alat akun (GET /api/petaks), bukan label tetap.
+  const connectedPetaks = petaks.filter((p) => p.lastWatered !== 'Belum pernah terhubung').length;
+  const connectionLabel = petaks.length === 0
+    ? 'Belum Ada Alat'
+    : connectedPetaks === 0
+      ? 'Alat Belum Terhubung'
+      : 'Semua Normal';
+  const connectionOk = connectedPetaks > 0;
+
   return (
     <div className="space-y-5 pb-20 md:pb-6 pt-1 md:pt-2">
       {/* Section 0: Lokasi Kebun (dipakai cuaca live) */}
@@ -97,9 +106,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <h2 className="text-[14.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
               Koneksi IoT Penyiraman
             </h2>
-            <div className="inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full bg-[#c7ecc5] dark:bg-[#1b4322] text-[#022109] dark:text-[#91d78a] text-[11px] font-semibold">
-              <span className="w-2 h-2 rounded-full bg-[#1b5e20] dark:bg-[#81c784]" />
-              <span>Semua Normal</span>
+            <div
+              className={`inline-flex items-center gap-1.5 px-3 py-0.5 rounded-full text-[11px] font-semibold ${
+                connectionOk
+                  ? 'bg-[#c7ecc5] dark:bg-[#1b4322] text-[#022109] dark:text-[#91d78a]'
+                  : 'bg-[#ffdad6] dark:bg-[#3a1b18] text-[#b71c1c] dark:text-[#ffb4ab]'
+              }`}
+            >
+              <span className={`w-2 h-2 rounded-full ${connectionOk ? 'bg-[#1b5e20] dark:bg-[#81c784]' : 'bg-[#b71c1c]'}`} />
+              <span>{connectionLabel}</span>
             </div>
           </div>
         </div>
@@ -163,12 +178,12 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                   <span className="text-[13.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
                     Mesin Air Kebun
                   </span>
-                  <span className="px-2 py-0.5 rounded-full bg-[#c7ecc5] text-[#022109] text-[9.5px] font-bold">
-                    • Siap Pakai
+                  <span className={`px-2 py-0.5 rounded-full text-[9.5px] font-bold ${connectionOk ? 'bg-[#c7ecc5] text-[#022109]' : 'bg-[#ffdad6] text-[#b71c1c]'}`}>
+                    {connectionOk ? 'Siap Pakai' : 'Belum Terhubung'}
                   </span>
                 </div>
                 <div className="text-[11px] text-[#5a6167] dark:text-[#9aa399] mt-0.5">
-                  Siap Mengalirkan Air
+                  {connectionOk ? 'Siap Mengalirkan Air' : 'Belum ada alat yang kirim data'}
                 </div>
                 <div className="flex items-center gap-1 text-[10px] text-[#1b5e20] dark:text-[#81c784] font-semibold mt-1">
                   <Globe className="w-3 h-3" />

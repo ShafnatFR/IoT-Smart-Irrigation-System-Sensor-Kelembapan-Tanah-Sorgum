@@ -12,6 +12,7 @@ export interface PetakData {
   hardwareModel: string;
   temperature: number;
   apiEndpoint?: string;
+  dryThreshold?: number; // nilai dari server (petaks.dry_threshold)
   apiToken?: string;
 }
 
