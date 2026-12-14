@@ -137,14 +137,18 @@ export default function App() {
   const reloadPetaks = () => {
     void fetchPetaks().then((list) => {
       if (!list) return;
-      setPetaks(list);
+      // Data sama -> jangan render ulang (refresh otomatis tiap 5 dtk).
+      setPetaks((prev) => (JSON.stringify(prev) === JSON.stringify(list) ? prev : list));
       // Ambang kering di Pengaturan mengikuti nilai di server (petaks.dry_threshold).
       const serverThreshold = list.find((p) => typeof p.dryThreshold === 'number')?.dryThreshold;
       if (typeof serverThreshold === 'number') {
         setSettings((s) => (s.dryThreshold === serverThreshold ? s : { ...s, dryThreshold: serverThreshold }));
       }
       setSelectedPetakId((prev) => (list.some((p) => p.id === prev) ? prev : list[0]?.id ?? ''));
-      setWateringTargetPetak((prev) => list.find((p) => p.id === prev.id) ?? list[0] ?? prev);
+      setWateringTargetPetak((prev) => {
+        const next = list.find((p) => p.id === prev.id) ?? list[0] ?? prev;
+        return JSON.stringify(next) === JSON.stringify(prev) ? prev : next;
+      });
     });
   };
 
@@ -159,6 +163,30 @@ export default function App() {
   useEffect(() => {
     reloadPetaks();
     reloadLogs();
+  }, []);
+
+  // Realtime: status alat & kelembapan tiap 5 dtk, riwayat siram tiap 15 dtk.
+  // Berhenti saat tab disembunyikan (hemat kuota), langsung segarkan saat tab dibuka lagi.
+  useEffect(() => {
+    let tick = 0;
+    const id = setInterval(() => {
+      if (document.visibilityState !== 'visible') return;
+      tick += 1;
+      reloadPetaks();
+      if (tick % 3 === 0) reloadLogs();
+    }, 5000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        reloadPetaks();
+        reloadLogs();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {

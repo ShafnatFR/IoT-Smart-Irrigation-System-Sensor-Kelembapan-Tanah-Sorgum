@@ -10,7 +10,7 @@ import {
   Radio,
 } from 'lucide-react';
 import { PetakData, WaterLogEntry, DayMoisturePoint } from '../../types';
-import { ApiReading, fetchReadings } from '../../utils/dataApi';
+import { ApiReading, fetchReadings, isServerPetakId } from '../../utils/dataApi';
 import { shortTime } from '../../utils/logFormat';
 
 // Warna garis tiap petak — dipakai di legenda & SVG + tabel
@@ -30,6 +30,10 @@ function seriesForPetak(base: number, offset: number, n = 30): number[] {
 }
 
 type ModeFilter = 'live' | '7 Hari Terakhir' | '30 Hari' | 'Bulan Ini';
+
+/** Mode Live: jumlah titik terakhir yang digambar & jeda ambil data asli. */
+const LIVE_POINTS = 24;
+const LIVE_REFRESH_MS = 5000;
 
 const HARI = ['Min', 'Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab'];
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
@@ -125,13 +129,47 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentPetak?.id, timeRange]);
 
+  const shownPetaksForLive = viewAllPetaks ? petaks : currentPetak ? [currentPetak] : [];
+  const liveRealIds = shownPetaksForLive.filter((p) => isServerPetakId(p.id)).map((p) => p.id);
+  const liveRealKey = liveRealIds.join(',');
+  // Mode Live untuk alat asli: bacaan sensor 1 jam terakhir dari server, diambil ulang tiap 5 dtk.
+  const [liveReadings, setLiveReadings] = useState<Record<string, ApiReading[]>>({});
+  const [liveUpdatedAt, setLiveUpdatedAt] = useState<Date | null>(null);
+  useEffect(() => {
+    if (timeRange !== 'live' || !liveRealKey) return;
+    let cancelled = false;
+    const ids = liveRealKey.split(',');
+    const load = async () => {
+      if (document.visibilityState !== 'visible') return;
+      const results = await Promise.all(ids.map((id) => fetchReadings(id, 1)));
+      if (cancelled) return;
+      setLiveReadings((prev) => {
+        const next = { ...prev };
+        ids.forEach((id, i) => {
+          const rows = results[i];
+          if (rows) next[id] = rows.slice(-LIVE_POINTS); // null = gagal jaringan: pakai data terakhir
+        });
+        return next;
+      });
+      setLiveUpdatedAt(new Date());
+    };
+    void load();
+    const id = window.setInterval(() => void load(), LIVE_REFRESH_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(id);
+    };
+  }, [timeRange, liveRealKey]);
+
   useEffect(() => {
     if (timeRange !== 'live') return;
+    // Ticker simulasi hanya untuk petak contoh (tidak ada alat asli).
+    if (liveRealKey) return;
     const ms = Math.max(1, liveMinutes) * 60 * 1000;
     // demo: percepat 60x agar gerakan terlihat (1 menit -> 1 detik)
     const id = window.setInterval(() => setLiveTick((t) => t + 1), Math.max(1000, ms / 60));
     return () => window.clearInterval(id);
-  }, [timeRange, liveMinutes]);
+  }, [timeRange, liveMinutes, liveRealKey]);
 
   const shownPetaks = useMemo(
     () => (viewAllPetaks ? petaks : [currentPetak]),
@@ -148,14 +186,28 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   const usingSampleData = !realPoints;
 
   // jumlah titik + label ikut filter
-  const N = realPoints ? realPoints.length : timeRange === 'live' ? 24 : timeRange === '7 Hari Terakhir' ? 7 : 30;
-  const dayLabels: string[] = realPoints ? realPoints.map((p) => p.dayLabel) : Array.from({ length: N }, (_, i) => {
+  // Live + alat asli: titik = bacaan sensor sungguhan (sumbu X = jam bacaan).
+  const liveIsReal = timeRange === 'live' && liveRealIds.length > 0;
+  const liveFirstRows = liveIsReal ? liveReadings[shownPetaksForLive[0]?.id] ?? [] : [];
+  const liveHasData = liveIsReal && liveRealIds.some((id) => (liveReadings[id]?.length ?? 0) > 0);
+  const hhmm = (iso: string) => {
+    const d = new Date(iso);
+    return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
+  const N = realPoints ? realPoints.length : timeRange === 'live' ? (liveIsReal ? LIVE_POINTS : 24) : timeRange === '7 Hari Terakhir' ? 7 : 30;
+  const dayLabels: string[] = realPoints ? realPoints.map((p) => p.dayLabel) : liveIsReal
+    ? liveFirstRows.map((r, i) => (i % 4 === 0 || i === liveFirstRows.length - 1 ? hhmm(r.t) : ''))
+    : Array.from({ length: N }, (_, i) => {
     if (timeRange === 'live') return '';
     return `${i + 1}`;
   });
 
   const allSeries = useMemo(() => {
     return shownPetaks.map((petak, pi) => {
+      if (timeRange === 'live' && isServerPetakId(petak.id)) {
+        // data sensor asli; kosong = belum ada bacaan (garis tidak digambar)
+        return (liveReadings[petak.id] ?? []).map((r) => r.moisture);
+      }
       if (timeRange === 'live') {
         // gaya trading: deret bergeser tiap tick, titik baru = live + noise kecil
         const now = new Date();
@@ -176,7 +228,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
       if (timeRange === 'Bulan Ini') return vals.map((v) => v + 1);
       return vals;
     });
-  }, [shownPetaks, timeRange, liveTick, realPoints, currentPetak?.id]);
+  }, [shownPetaks, timeRange, liveTick, realPoints, currentPetak?.id, liveReadings]);
 
   // Chart coordinates mapping — plot simetris kiri-kanan
   const minMoisture = 20;
@@ -358,7 +410,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
               )}
             </div>
             <div className="text-[11px] text-[#5a6167] dark:text-[#9aa399]">
-              {isLive ? 'Data live per 10 menit' : 'Rentang waktu grafik'}
+              {isLive ? (liveIsReal ? 'Data sensor asli, tiap 5 dtk' : 'Simulasi (petak contoh)') : 'Rentang waktu grafik'}
             </div>
           </div>
           <ChevronDown className={`w-4 h-4 text-[#5a6167] shrink-0 transition-transform ${isRangeOpen ? 'rotate-180' : ''}`} />
@@ -403,6 +455,11 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="text-[14.5px] md:text-base font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
             Catatan Basah Tanah {isLive ? 'Live' : timeRange === '7 Hari Terakhir' ? '7 Hari' : timeRange}
+            {liveIsReal && !liveHasData && liveUpdatedAt && (
+              <span className="ml-2 align-middle px-1.5 py-0.5 rounded-full bg-[#fff4e5] dark:bg-[#3a2a12] text-[#b45309] dark:text-[#fbbf24] text-[10px] font-semibold">
+                Belum ada data sensor 1 jam terakhir
+              </span>
+            )}
             {usingSampleData && !isLive && (
               <span className="ml-2 align-middle px-1.5 py-0.5 rounded-full bg-[#f2f4f2] dark:bg-[#2a302c] text-[#5a6167] dark:text-[#9aa399] text-[10px] font-semibold">
                 Data contoh
@@ -416,6 +473,11 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                   <span className="w-1.5 h-1.5 rounded-full bg-[#b71c1c] animate-pulse" />
                   Live
                 </span>
+                {liveIsReal ? (
+                  <span className="text-[11px] font-semibold text-[#5a6167] dark:text-[#9aa399] whitespace-nowrap">
+                    {liveUpdatedAt ? `Diperbarui ${hhmm(liveUpdatedAt.toISOString())}:${String(liveUpdatedAt.getSeconds()).padStart(2, '0')}` : 'Memuat…'}
+                  </span>
+                ) : (
                 <form
                   className="flex items-center gap-1 bg-[#f8faf8] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] rounded-full pl-2.5 pr-1 py-0.5"
                   onSubmit={(e) => {
@@ -448,6 +510,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                     OK
                   </button>
                 </form>
+                )}
               </>
             )}
             <span className="px-2.5 py-0.5 rounded-full bg-[#f2f4f2] dark:bg-[#2a302c] text-[#5a6167] dark:text-[#9aa399] text-[11px] font-semibold hidden md:inline-flex">
@@ -535,7 +598,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
               );
             })}
 
-            {allSeries.map((vals, pi) => (
+            {allSeries.map((vals, pi) => vals.length === 0 ? null : (
               <g key={shownPetaks[pi].id}>
                 <path d={areaPathFor(vals)} fill={`url(#areaFill-${pi})`} />
                 <path

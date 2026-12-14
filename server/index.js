@@ -477,7 +477,9 @@ app.get(
   asyncRoute(async (req, res) => {
     const { rows } = await db(
       `SELECT p.id, p.name, p.variety, p.device_uid, p.dry_threshold, p.auto_water,
-              p.battery, p.last_moisture, p.last_seen_at,
+              p.battery, p.last_moisture, p.last_seen_at, p.pump_state,
+              ${isOnlineSql.replaceAll('last_seen_at', 'p.last_seen_at')} AS online,
+              EXISTS (SELECT 1 FROM watering_events e WHERE e.petak_id = p.id AND e.status = 'running') AS watering,
               (SELECT moisture FROM readings r WHERE r.petak_id = p.id
                 ORDER BY r.recorded_at DESC LIMIT 1) AS latest_moisture
          FROM petaks p WHERE p.user_id = $1 ORDER BY p.created_at`,

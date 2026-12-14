@@ -21,6 +21,26 @@ import {
 import { LocationBar } from '../LocationBar';
 import { PetakData, WaterLogEntry } from '../../types';
 import { fetchPetakMoisture } from '../../utils/dataApi';
+import { agoText } from '../../utils/petaks';
+
+// Status alat dari server (hanya petak server; petak contoh tidak punya `online`).
+const DeviceStatusBadge: React.FC<{ petak: PetakData }> = ({ petak }) => {
+  if (petak.online === undefined) return null;
+  if (!petak.online) {
+    return (
+      <p className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#b71c1c] dark:text-[#f87171] mt-0.5">
+        <span className="w-2 h-2 rounded-full bg-[#b71c1c] dark:bg-[#f87171]" />
+        Alat offline · terakhir {agoText(petak.lastSeenAt)}
+      </p>
+    );
+  }
+  return (
+    <p className="flex items-center gap-1.5 text-[11.5px] font-semibold text-[#1b5e20] dark:text-[#81c784] mt-0.5">
+      <span className="w-2 h-2 rounded-full bg-[#2e7d32] dark:bg-[#81c784] animate-pulse" />
+      Alat online{petak.watering || petak.pumpState === 'on' ? ' · sedang menyiram' : ''}
+    </p>
+  );
+};
 
 interface HomeScreenProps {
   petaks: PetakData[];
@@ -50,6 +70,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onViewAllLogs,
 }) => {
   const [selectedHour, setSelectedHour] = useState<number>(0);
+  // Render ulang tiap 5 dtk supaya teks "terakhir X lalu" ikut berjalan.
+  const [, setNowTick] = useState(0);
+  useEffect(() => {
+    const id = setInterval(() => setNowTick((t) => t + 1), 5000);
+    return () => clearInterval(id);
+  }, []);
 
   const [weather, setWeather] = useState<WeatherNow | null>(null);
   const [location, setLocation] = useState<FarmLocation>(() => loadLocation());
@@ -265,6 +291,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     <h3 className="text-[15px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] leading-snug">
                       {petak.name} ({petak.variety})
                     </h3>
+                    <DeviceStatusBadge petak={petak} />
                     <p className="text-[12px] font-medium text-[#b71c1c] dark:text-[#f87171]">
                       Perlu Disiram
                     </p>
@@ -323,6 +350,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   <h3 className="text-[15px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] leading-snug">
                     {petak.name} ({petak.variety})
                   </h3>
+                  <DeviceStatusBadge petak={petak} />
                 </div>
 
                 {/* Green badge */}

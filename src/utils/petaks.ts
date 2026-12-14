@@ -11,6 +11,20 @@ type ApiPetak = {
   last_seen_at: string | null;
   latest_moisture: number | null;
   battery: number | null;
+  online?: boolean;
+  pump_state?: 'on' | 'off' | null;
+  watering?: boolean;
+};
+
+/** "12 dtk lalu" / "5 menit lalu" — untuk status alat yang berubah tiap detik. */
+export const agoText = (iso: string | null | undefined): string => {
+  if (!iso) return 'belum pernah terhubung';
+  const s = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 1000));
+  if (Number.isNaN(s)) return 'belum pernah terhubung';
+  if (s < 60) return `${s} dtk lalu`;
+  if (s < 3600) return `${Math.floor(s / 60)} menit lalu`;
+  if (s < 86400) return `${Math.floor(s / 3600)} jam lalu`;
+  return `${Math.floor(s / 86400)} hari lalu`;
 };
 
 const lastSeenText = (iso: string | null): string => {
@@ -39,6 +53,10 @@ const mapApiPetak = (p: ApiPetak, index: number): PetakData => ({
   dryThreshold: p.dry_threshold === null || p.dry_threshold === undefined ? undefined : Number(p.dry_threshold),
   temperature: 0,
   apiEndpoint: p.device_uid ? `POST /api/readings (x-device-uid: ${p.device_uid})` : undefined,
+  online: Boolean(p.online),
+  lastSeenAt: p.last_seen_at,
+  pumpState: p.pump_state === 'on' || p.pump_state === 'off' ? p.pump_state : null,
+  watering: Boolean(p.watering),
 });
 
 /**

@@ -13,6 +13,11 @@ export interface PetakData {
   temperature: number;
   apiEndpoint?: string;
   dryThreshold?: number; // nilai dari server (petaks.dry_threshold)
+  // Hanya petak server: status alat menurut server (online = kontak < 12 dtk).
+  online?: boolean;
+  lastSeenAt?: string | null;
+  pumpState?: 'on' | 'off' | null;
+  watering?: boolean;
   apiToken?: string;
 }
 
