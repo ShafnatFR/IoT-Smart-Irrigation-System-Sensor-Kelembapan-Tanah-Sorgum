@@ -90,15 +90,15 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
         setNewVariety('Varietas Baru');
         setNewRows('Baris 37–48');
         setNewSensorId(`SN-KEBUN-${nextLetter}04`);
-        setNewEndpoint(`https://api.kebunpintar.id/v1/sensors/petak-${nextLetter.toLowerCase()}`);
-        setNewToken(`tok_lora_${nextLetter.toLowerCase()}04_sec44z`);
+        setNewEndpoint('');
+        setNewToken('');
         setNewMoisture(35);
       } else if (isPump) {
         setEndpointInput(pumpApiEndpoint);
         setTokenInput(pumpApiToken);
       } else if (petak) {
         setEndpointInput(
-          petak.apiEndpoint || `https://api.kebunpintar.id/v1/sensors/${petak.id}`
+          petak.apiEndpoint || 'POST /api/readings'
         );
         setTokenInput(
           petak.apiToken || `tok_lora_${petak.id.replace('petak-', '')}_sec88`
@@ -167,7 +167,7 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
         sensorId: newSensorId.trim() || `SN-${Date.now().toString().slice(-6)}`,
         hardwareModel: 'ESP32-LoRa-Moisture Pro v2',
         temperature: 30.2,
-        apiEndpoint: newEndpoint.trim() || 'https://api.kebunpintar.id/v1/sensors/new',
+        apiEndpoint: newEndpoint.trim() || 'POST /api/readings',
         apiToken: newToken.trim() || 'tok_new_device',
       };
       if (onAddNewDevice) onAddNewDevice(createdPetak);
@@ -331,7 +331,7 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
                   required
                   value={newEndpoint}
                   onChange={(e) => setNewEndpoint(e.target.value)}
-                  placeholder="https://api.kebunpintar.id/v1/sensors/petak-d"
+                  placeholder="POST /api/readings (x-device-uid: BSTR-67)"
                   className="w-full bg-[#f8faf8] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] rounded-xl px-3 py-2 text-xs font-mono text-[#1a1c1e] dark:text-[#eff1ef] focus:outline-none focus:border-[#1b5e20]"
                 />
               </div>
@@ -429,7 +429,7 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
                   required
                   value={endpointInput}
                   onChange={(e) => setEndpointInput(e.target.value)}
-                  placeholder="https://api.kebunpintar.id/v1/sensors/petak-x"
+                  placeholder="POST /api/readings (x-device-uid: BSTR-67)"
                   className="w-full bg-[#f8faf8] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] rounded-xl px-3 py-2 text-xs font-mono text-[#1a1c1e] dark:text-[#eff1ef] focus:outline-none focus:border-[#1b5e20]"
                 />
                 <span className="text-[10px] text-[#5a6167] dark:text-[#9aa399] mt-0.5 block">
