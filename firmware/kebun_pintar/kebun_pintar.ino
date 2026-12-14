@@ -21,9 +21,23 @@ void setPompa(bool on, unsigned long detik = 0) {
   Serial.println(on ? "POMPA ON" : "POMPA OFF");
 }
 
+// Tampilkan WiFi yang terlihat ESP32 (bantu cek SSID salah / 5 GHz / jangkauan).
+void scanWiFi() {
+  int n = WiFi.scanNetworks();
+  Serial.printf("Scan WiFi: %d jaringan\n", n);
+  for (int i = 0; i < n; i++) {
+    Serial.printf("  %-32s %4d dBm  ch%d%s\n", WiFi.SSID(i).c_str(), WiFi.RSSI(i), WiFi.channel(i),
+                  WiFi.SSID(i) == WIFI_SSID ? "  <-- target" : "");
+  }
+  WiFi.scanDelete();
+}
+
 void sambungWiFi() {
   if (WiFi.status() == WL_CONNECTED) return;
+  WiFi.disconnect(true);  // hentikan percobaan lama dulu (hindari "sta is connecting")
+  delay(100);
   WiFi.mode(WIFI_STA);
+  scanWiFi();
   WiFi.begin(WIFI_SSID, WIFI_PASS);
   Serial.print("WiFi...");
   for (int i = 0; i < 30 && WiFi.status() != WL_CONNECTED; i++) { delay(500); Serial.print("."); }
@@ -101,6 +115,10 @@ void setup() {
   pinMode(PIN_RELAY, OUTPUT);
   Serial.begin(115200);
   Serial.println("\nKebun Pintar - pompa " DEVICE_UID);
+  // Log alasan putus: 2/15/202/204 = password/handshake, 201 = AP tidak ketemu, 200 = beacon timeout (sinyal).
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) {
+    Serial.printf("WiFi putus, alasan=%d\n", info.wifi_sta_disconnected.reason);
+  }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   sambungWiFi();
   lastOkMs = millis();
 }
