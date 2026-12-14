@@ -235,7 +235,7 @@ void kirimLog() {
   }
   String body, resp;
   serializeJson(doc, body);
-  int code = request("POST", "/api/device/logs", body, resp, 5000);
+  int code = request("POST", "/api/device/logs", body, resp, 3000);
   if (code == 201) {
     // Hapus hanya yang terkirim; log baru selama request tetap disimpan.
     for (int i = n; i < logCount; i++) logBuf[i - n] = logBuf[i];
@@ -272,8 +272,8 @@ void jalankan(JsonObject c, bool adaStop) {
   }
 }
 
-// Balikan true kalau poll sukses.
-bool poll() {
+// Balikan: -1 gagal, 0 kosong (waktu tahan habis), >0 jumlah perintah.
+int poll() {
   String resp;
   // Read timeout > waktu tahan server, supaya long-poll tidak dianggap gagal.
   int code = request("GET", "/api/device/commands?wait=" + String(LONGPOLL_S), "", resp,
@@ -281,17 +281,17 @@ bool poll() {
   if (code != 200) {
     Serial.printf("poll gagal: %d %s\n", code, resp.c_str());
     if (serverOk) { serverOk = false; devLog("server_lost", "warn", String("poll gagal, kode ") + code); }
-    return false;
+    return -1;
   }
   lastOkMs = millis();
   if (!serverOk) { serverOk = true; devLog("server_back", "info", "terhubung lagi ke server"); }
   JsonDocument doc;
-  if (deserializeJson(doc, resp)) { devLog("bad_json", "error", "respons perintah rusak"); return true; }
+  if (deserializeJson(doc, resp)) { devLog("bad_json", "error", "respons perintah rusak"); return 0; }
   JsonArray cmds = doc["commands"].as<JsonArray>();
   bool adaStop = false;
   for (JsonObject c : cmds) if (String(c["action"] | "") == "stop") adaStop = true;
   for (JsonObject c : cmds) jalankan(c, adaStop);
-  return true;
+  return cmds.size();
 }
 
 void setup() {
@@ -339,10 +339,13 @@ void loop() {
 
   if (jagaWiFi() && (long)(now - nextPollMs) >= 0) {
     lastPollStartMs = now;
-    bool ok = poll();
+    int hasil = poll();
     // Sukses: langsung poll lagi (server yang menahan), minimal jeda 1 dtk. Gagal: tunggu 3 dtk.
-    nextPollMs = ok ? lastPollStartMs + POLL_MIN_GAP_MS : millis() + POLL_RETRY_MS;
-    if (ok && serverOk) kirimLog();
+    nextPollMs = hasil >= 0 ? lastPollStartMs + POLL_MIN_GAP_MS : millis() + POLL_RETRY_MS;
+    // Log dikirim HANYA saat senggang (poll kosong). Setelah ada perintah, alat langsung
+    // kembali menunggu perintah berikutnya, jadi Stop yang ditekan cepat tidak tertahan
+    // oleh pengiriman log yang lambat/gagal.
+    if (hasil == 0 && serverOk) kirimLog();
   }
   delay(10);
 }
