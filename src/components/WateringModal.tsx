@@ -104,10 +104,15 @@ export const WateringModal: React.FC<WateringModalProps> = ({
   const currentMoisture =
     petak.moisture + (targetMoisture - petak.moisture) * (elapsedSeconds / totalSeconds);
 
-  // Kartu petak di Beranda ikut naik selama menyiram.
+  // Kartu petak di Beranda ikut naik selama menyiram (petak contoh saja).
+  // Callback disimpan di ref: fungsi baru dari induk tiap render TIDAK memicu efek ini lagi.
+  const onMoistureChangeRef = useRef(onMoistureChange);
+  onMoistureChangeRef.current = onMoistureChange;
+  const roundedMoisture = Math.round(currentMoisture);
   useEffect(() => {
-    onMoistureChange?.(petak.id, currentMoisture);
-  }, [currentMoisture, petak.id, onMoistureChange]);
+    if (!isDemo) return;
+    onMoistureChangeRef.current?.(petak.id, roundedMoisture);
+  }, [roundedMoisture, petak.id, isDemo]);
 
   // Pantau status pompa di server selama sesi berjalan: konfirmasi alat, sisa waktu,
   // dan hentikan tampilan kalau alat tidak merespons (perintah kedaluwarsa/gagal).

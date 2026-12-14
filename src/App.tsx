@@ -33,6 +33,7 @@ import {
   fetchWateringEvents,
   createWateringEvent,
   patchPetak,
+  isServerPetakId,
   type ApiWateringEvent,
 } from './utils/dataApi';
 
@@ -163,30 +164,6 @@ export default function App() {
   useEffect(() => {
     reloadPetaks();
     reloadLogs();
-  }, []);
-
-  // Realtime: status alat & kelembapan tiap 5 dtk, riwayat siram tiap 15 dtk.
-  // Berhenti saat tab disembunyikan (hemat kuota), langsung segarkan saat tab dibuka lagi.
-  useEffect(() => {
-    let tick = 0;
-    const id = setInterval(() => {
-      if (document.visibilityState !== 'visible') return;
-      tick += 1;
-      reloadPetaks();
-      if (tick % 3 === 0) reloadLogs();
-    }, 5000);
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') {
-        reloadPetaks();
-        reloadLogs();
-      }
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      clearInterval(id);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -328,8 +305,16 @@ export default function App() {
   };
 
   // Kartu petak ikut naik selama menyiram (dipanggil modal tiap detik).
+  // Hanya petak contoh: petak asli memakai kelembapan dari sensor, bukan simulasi.
+  // Nilai sama -> state tidak diganti (mencegah loop render: modal -> App -> modal ...).
   const handleWateringMoisture = (petakId: string, moisture: number) => {
-    setPetaks((prev) => prev.map((p) => (p.id === petakId ? { ...p, moisture: Math.round(moisture) } : p)));
+    if (isServerPetakId(petakId)) return;
+    const m = Math.round(moisture);
+    setPetaks((prev) =>
+      prev.some((p) => p.id === petakId && p.moisture !== m)
+        ? prev.map((p) => (p.id === petakId ? { ...p, moisture: m } : p))
+        : prev
+    );
   };
 
   const handleCompleteWatering = (
