@@ -12,7 +12,7 @@ import {
   Key,
 } from 'lucide-react';
 import { LocationBar } from '../LocationBar';
-import { createPetak } from '../../utils/dataApi';
+import { AddDeviceForm } from '../AddDeviceForm';
 import { PetakData, SettingsState } from '../../types';
 
 interface SettingsScreenProps {
@@ -38,40 +38,13 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 }) => {
   const [phoneInput, setPhoneInput] = useState(settings.whatsappNumber);
   const [phoneSavedToast, setPhoneSavedToast] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
 
   const handleSavePhone = () => {
     onUpdateSettings({ whatsappNumber: phoneInput });
     setPhoneSavedToast(true);
     setTimeout(() => setPhoneSavedToast(false), 2500);
   };
-
-  // Tambah alat: simpan ke server (POST /api/petaks), token tampil sekali.
-  const [addOpen, setAddOpen] = useState(false);
-  const [newName, setNewName] = useState('');
-  const [newUid, setNewUid] = useState('');
-  const [addBusy, setAddBusy] = useState(false);
-  const [addError, setAddError] = useState<string | null>(null);
-  const [issued, setIssued] = useState<{ deviceUid: string; deviceToken: string } | null>(null);
-
-  const handleCreateDevice = async () => {
-    if (!newName.trim() || !newUid.trim()) {
-      setAddError('Nama petak dan Device UID wajib diisi.');
-      return;
-    }
-    setAddBusy(true);
-    setAddError(null);
-    const res = await createPetak({ name: newName.trim(), deviceUid: newUid.trim() });
-    setAddBusy(false);
-    if (!res.ok) {
-      setAddError(res.error ?? 'Gagal menyimpan alat. Pastikan sudah login.');
-      return;
-    }
-    setIssued({ deviceUid: res.petak?.device_uid ?? newUid.trim(), deviceToken: res.deviceToken ?? '' });
-    setNewName('');
-    setNewUid('');
-    onDeviceAdded();
-  };
-
 
   // Status koneksi dihitung dari alat akun (GET /api/petaks), bukan label tetap.
   const connectedPetaks = petaks.filter((p) => p.lastWatered !== 'Belum pernah terhubung').length;
@@ -158,54 +131,15 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           {/* Tombol tambah alat di bawah daftar */}
           <button
             type="button"
-            onClick={() => {
-              setAddOpen((v) => !v);
-              setAddError(null);
-            }}
+            onClick={() => setAddOpen((v) => !v)}
             className="md:col-span-2 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl border-2 border-dashed border-[#1b5e20] dark:border-[#81c784] text-[#1b5e20] dark:text-[#81c784] hover:bg-[#e8f5e9]/70 dark:hover:bg-[#1b3d22]/30 font-bold text-[12px] transition-all cursor-pointer"
           >
             <PlusCircle className="w-4 h-4" />
             <span>Tambah Alat</span>
           </button>
 
-          {/* Form daftar alat: nama petak + Device UID */}
-          {addOpen && (
-            <div className="md:col-span-2 bg-white dark:bg-[#1e2220] rounded-2xl p-4 border border-[#e0e0e0] dark:border-[#2c332e] space-y-2.5">
-              <p className="text-[12px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">Daftarkan Alat Baru</p>
-              <input
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder="Nama petak (mis. Petak A)"
-                className="w-full bg-[#f8faf8] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] rounded-xl px-3 py-2 text-xs text-[#1a1c1e] dark:text-[#eff1ef] focus:outline-none focus:border-[#1b5e20]"
-              />
-              <input
-                value={newUid}
-                onChange={(e) => setNewUid(e.target.value)}
-                placeholder="Device UID (mis. KP-ESP32-01)"
-                className="w-full bg-[#f8faf8] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] rounded-xl px-3 py-2 text-xs font-mono text-[#1a1c1e] dark:text-[#eff1ef] focus:outline-none focus:border-[#1b5e20]"
-              />
-              {addError && <p className="text-[11px] text-[#b71c1c] font-semibold">{addError}</p>}
-              <button
-                onClick={handleCreateDevice}
-                disabled={addBusy}
-                className="w-full h-10 rounded-xl bg-[#1b5e20] text-white font-bold text-xs disabled:opacity-60"
-              >
-                {addBusy ? 'Menyimpan...' : 'Simpan & Terbitkan Token Alat'}
-              </button>
-              {issued && (
-                <div className="p-2.5 rounded-xl bg-[#f5f7f5] dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] space-y-1">
-                  <div className="font-mono text-[11px] break-all text-[#1a1c1e] dark:text-[#eff1ef]">
-                    UID: {issued.deviceUid}
-                    <br />
-                    Token: {issued.deviceToken}
-                  </div>
-                  <p className="text-[10.5px] text-[#5a6167] dark:text-[#9aa399]">
-                    Token hanya tampil sekali. Simpan di perangkat keras.
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
+          {/* Form daftar alat: komponen bersama dengan empty state di layar Siram/Grafik */}
+          {addOpen && <AddDeviceForm onDeviceAdded={onDeviceAdded} />}
 
         </div>
       </div>

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { PlusCircle } from 'lucide-react';
 import { Header } from './components/Header';
 import { BottomNav } from './components/BottomNav';
 import { AccessibilityFab } from './components/AccessibilityFab';
@@ -29,6 +30,7 @@ import {
 import { formatWhatsAppMessage } from './utils/telemetry';
 import { parseHash, hashFor, isTabVisible } from './utils/slug';
 import { fetchPetaks } from './utils/petaks';
+import { AddDeviceForm } from './components/AddDeviceForm';
 import {
   fetchWateringEvents,
   createWateringEvent,
@@ -38,14 +40,30 @@ import {
 } from './utils/dataApi';
 
 // Empty state bersama: akun tanpa alat IoT tidak boleh bikin layar crash (petaks kosong).
-const NoDeviceNotice = () => (
-  <div className="rounded-2xl border border-dashed border-[#c8d6c8] dark:border-[#33503a] bg-white dark:bg-[#1a231c] px-5 py-8 text-center">
-    <p className="text-[13.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">Belum ada alat terdaftar</p>
-    <p className="text-[12px] text-[#5a6167] dark:text-[#9aa399] mt-1 leading-snug">
-      Tambahkan alat IoT di menu Pengaturan supaya petak dan kelembapan tanahnya muncul di sini.
-    </p>
-  </div>
-);
+const NoDeviceNotice = ({ onDeviceAdded }: { onDeviceAdded: () => void }) => {
+  const [formOpen, setFormOpen] = useState(false);
+  return (
+    <div className="rounded-2xl border border-dashed border-[#c8d6c8] dark:border-[#33503a] bg-white dark:bg-[#1a231c] px-5 py-8 text-center">
+      <p className="text-[13.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">Belum ada alat terdaftar</p>
+      <p className="text-[12px] text-[#5a6167] dark:text-[#9aa399] mt-1 leading-snug">
+        Tambahkan alat IoT di bawah ini atau di menu Pengaturan supaya petak dan kelembapan tanahnya muncul di sini.
+      </p>
+      <button
+        type="button"
+        onClick={() => setFormOpen((v) => !v)}
+        className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1b5e20] hover:bg-[#102f15] text-white font-bold text-[12px] transition-colors cursor-pointer"
+      >
+        <PlusCircle className="w-4 h-4" />
+        <span>{formOpen ? 'Tutup Form' : 'Tambah Alat IoT'}</span>
+      </button>
+      {formOpen && (
+        <div className="mt-3 max-w-md mx-auto">
+          <AddDeviceForm onDeviceAdded={onDeviceAdded} />
+        </div>
+      )}
+    </div>
+  );
+};
 
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const SETTINGS_KEY = 'kebun_settings_v2'; // v2: nilai contoh palsu (apiUrl/apiKey/pumpApi) dibuang
@@ -606,7 +624,7 @@ export default function App() {
                 />
               )}
 
-              {currentTab === 'siram' && petaks.length === 0 && <NoDeviceNotice />}
+              {currentTab === 'siram' && petaks.length === 0 && <NoDeviceNotice onDeviceAdded={reloadPetaks} />}
               {currentTab === 'siram' && petaks.length > 0 && (
                 <WateringScreen
                   petaks={petaks}
@@ -616,7 +634,7 @@ export default function App() {
                   onStartWatering={handleStartWateringFromScreen}
                 />
               )}
-              {currentTab === 'riwayat' && settings.riwayatTampilan === 'grafik' && petaks.length === 0 && <NoDeviceNotice />}
+              {currentTab === 'riwayat' && settings.riwayatTampilan === 'grafik' && petaks.length === 0 && <NoDeviceNotice onDeviceAdded={reloadPetaks} />}
               {currentTab === 'riwayat' && settings.riwayatTampilan === 'grafik' && petaks.length > 0 && (
                 <HistoryScreen
                   petaks={petaks}
