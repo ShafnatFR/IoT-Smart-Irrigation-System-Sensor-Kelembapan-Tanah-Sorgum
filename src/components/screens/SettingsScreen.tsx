@@ -4,7 +4,6 @@ import {
   Radio,
   PlusCircle,
   Check,
-  RotateCcw,
   MessageSquare,
   Send,
   Sun,
@@ -21,7 +20,6 @@ interface SettingsScreenProps {
   petaks: PetakData[];
   onDeviceAdded: () => void;
   onUpdateSettings: (newSettings: Partial<SettingsState>) => void;
-  onResetSettings: () => void;
   onOpenDeviceModal: (petak?: PetakData, isPump?: boolean, isAddingNew?: boolean) => void;
   onOpenWhatsAppPreview: () => void;
   darkMode: boolean;
@@ -33,7 +31,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   petaks,
   onDeviceAdded,
   onUpdateSettings,
-  onResetSettings,
   onOpenDeviceModal,
   onOpenWhatsAppPreview,
   darkMode,
@@ -349,18 +346,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
         </div>
       </div>
 
-      </div>
-      <div className="space-y-5">
-      {/* Action Buttons */}
-      <div className="space-y-2.5 pt-2">
-        <button
-          onClick={onResetSettings}
-          className="w-full h-12 rounded-xl bg-white dark:bg-[#1e2220] border border-[#e0e0e0] dark:border-[#2c332e] text-[#41493e] dark:text-[#eff1ef] hover:bg-[#f2f4f2] active:scale-[0.99] font-semibold text-xs flex items-center justify-center gap-2 transition-all"
-        >
-          <RotateCcw className="w-3.5 h-3.5" />
-          <span>Kembalikan ke Setelan Awal</span>
-        </button>
-      </div>
       </div>
       </div>
     </div>

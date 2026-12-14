@@ -653,10 +653,6 @@ export default function App() {
                       petaks.forEach((p) => void patchPetak(p.id, { dryThreshold: threshold }));
                     }
                   }}
-                  onResetSettings={() => {
-                    setSettings(INITIAL_SETTINGS);
-                    showToast('Pengaturan dikembalikan ke setelan pabrik');
-                  }}
                   onOpenDeviceModal={handleOpenDeviceModal}
                   onOpenWhatsAppPreview={() => setWhatsAppModalOpen(true)}
                   darkMode={darkMode}
