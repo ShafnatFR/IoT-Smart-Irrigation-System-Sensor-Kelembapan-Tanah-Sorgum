@@ -601,6 +601,8 @@ app.get(
   requireDevice,
   asyncRoute(async (req, res) => {
     await sweepPetak(req.petak.id);
+    // Polling perintah = heartbeat: alat pompa tanpa sensor tetap terlihat online.
+    await db('UPDATE petaks SET last_seen_at = now() WHERE id = $1', [req.petak.id]);
     const { rows } = await db(
       `UPDATE watering_commands SET status = 'sent', picked_at = now()
         WHERE id IN (SELECT id FROM watering_commands
