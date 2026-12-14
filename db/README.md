@@ -28,6 +28,7 @@ users 1─n sessions
 | `readings` | `moisture` wajib 0–100, `temperature`, `humidity`, `device_seq`, `recorded_at` | `UNIQUE (petak_id, device_seq)` = dedup retry; index `(petak_id, recorded_at DESC)` |
 | `watering_commands` | perintah pompa `start`/`stop`, status `pending→sent→acked` atau `failed`/`expired`, `expires_at` 60 detik | dipakai pola *pull* oleh alat |
 | `watering_events` | sesi siram (`trigger` manual/schedule/auto, `status` running/done/stopped, `duration_min`, `water_liters`) | ditutup otomatis setelah durasi lewat |
+| `device_logs` | log perangkat: `source` device/server, `level` info/warn/error, `event`, `message`, `created_at` | alat kirim lewat `POST /api/device/logs`; dibaca `GET /api/petaks/:id/device-logs`; dihapus setelah 30 hari |
 
 ## Aturan yang tidak boleh dilanggar
 
@@ -35,4 +36,6 @@ users 1─n sessions
   `x-device-token` (`devicePetak()` di `server/index.js`). Ini yang mencegah data nyasar ke petak lain.
 - Query web selalu difilter `user_id = <sesi>`; objek milik orang lain dijawab `404`, bukan `403`.
 - Token alat disimpan sebagai sha256 dan dibandingkan `crypto.timingSafeEqual`.
+- Perintah pompa satu petak diproses bergiliran (transaksi + `pg_advisory_xact_lock`), dan index
+  `watering_commands_one_inflight_uq` menjamin paling banyak satu perintah `pending`/`sent` per petak.
 - Bacaan disimpan maksimal 30 hari (`housekeeping()` harian); agregat harian belum dibuat.

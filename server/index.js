@@ -46,10 +46,10 @@ const pool =
       })
     : null;
 
-const db = async (text, params = []) => {
+const db = async (text, params = [], runner = pool) => {
   if (!pool) throw new HttpError(503, 'Database belum dikonfigurasi (DATABASE_URL kosong).');
   try {
-    return await pool.query(text, params);
+    return await runner.query(text, params);
   } catch (err) {
     console.error('[db]', err.code || '', err.message);
     // Kelas 22/23 = data/constraint (mis. unique, CHECK) → salah input, bukan gangguan DB.
@@ -67,6 +67,57 @@ class HttpError extends Error {
     this.status = status;
   }
 }
+
+// Semua perubahan perintah pompa satu petak berjalan BERGILIRAN: satu transaksi
+// + advisory lock per petak. Klik ganda, start/stop beruntun, dan polling alat
+// tidak bisa saling tabrak. Gagal di tengah -> ROLLBACK, tidak ada status setengah jadi.
+const PETAK_LOCK_TIMEOUT = '5s';
+const withPetakLock = async (petakId, fn) => {
+  if (!pool) throw new HttpError(503, 'Database belum dikonfigurasi (DATABASE_URL kosong).');
+  let client;
+  try {
+    client = await pool.connect();
+  } catch (err) {
+    console.error('[db] connect', err.message);
+    throw new HttpError(503, 'Database tidak bisa dihubungi.');
+  }
+  const q = (text, params = []) => db(text, params, client);
+  try {
+    await q('BEGIN');
+    // Jangan menunggu selamanya kalau ada transaksi lain yang macet.
+    await q(`SET LOCAL lock_timeout = '${PETAK_LOCK_TIMEOUT}'`);
+    await q('SELECT pg_advisory_xact_lock(hashtext($1))', [`petak:${petakId}`]);
+    const out = await fn(q);
+    await q('COMMIT');
+    return out;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    // 55P03 = lock_timeout: ada perintah lain yang sedang diproses.
+    if (err.code === '55P03') throw new HttpError(409, 'Perintah lain sedang diproses, coba lagi sebentar.');
+    // 23505 = index "satu perintah aktif per petak" (pengaman terakhir).
+    if (err.code === '23505') throw new HttpError(409, 'Sudah ada perintah pompa yang sedang diproses.');
+    throw err;
+  } finally {
+    client.release();
+  }
+};
+
+// Catat kejadian alat/server. Gagal mencatat TIDAK boleh menggagalkan perintah pompa,
+// jadi di dalam transaksi pakai SAVEPOINT supaya error log tidak membatalkan transaksinya.
+const devLog = async (q, petakId, source, level, event, message, data = null) => {
+  const inTx = q !== db;
+  try {
+    if (inTx) await q('SAVEPOINT devlog');
+    await q(
+      `INSERT INTO device_logs (petak_id, source, level, event, message, data) VALUES ($1, $2, $3, $4, $5, $6)`,
+      [petakId, source, level, event, message, data === null ? null : JSON.stringify(data)]
+    );
+    if (inTx) await q('RELEASE SAVEPOINT devlog');
+  } catch (err) {
+    if (inTx) await q('ROLLBACK TO SAVEPOINT devlog').catch(() => {});
+    console.error('[devlog]', event, err.message);
+  }
+};
 
 // ---------- Util ----------
 const sha256 = (s) => crypto.createHash('sha256').update(s).digest('hex');
@@ -128,16 +179,16 @@ const numInRange = (v, label, min, max, { required = false, integer = false } = 
 };
 
 // Perintah kedaluwarsa -> expired; event running terkait -> stopped (sapuan tanpa scheduler).
-const sweepExpiredCommands = async (petakId) => {
+const sweepExpiredCommands = async (petakId, q = db) => {
   // Dua statement terpisah: perubahan CTE tidak terlihat oleh query utama dalam satu statement.
-  const { rows: expired } = await db(
+  const { rows: expired } = await q(
     `UPDATE watering_commands SET status = 'expired'
       WHERE petak_id = $1 AND status IN ('pending', 'sent') AND expires_at < now()
       RETURNING id`,
     [petakId]
   );
   if (!expired.length) return;
-  await db(
+  await q(
     `UPDATE watering_events e SET status = 'stopped', finished_at = now()
       WHERE e.petak_id = $1 AND e.status = 'running'
         -- Sesi yang durasinya lewat diselesaikan sweepFinishedWaterings (status 'done');
@@ -151,8 +202,8 @@ const sweepExpiredCommands = async (petakId) => {
 
 // Sesi siram yang durasinya sudah lewat -> done, lalu perintah start-nya dilepas
 // supaya guard "sudah ada perintah aktif" tidak memblok start berikutnya.
-const sweepFinishedWaterings = async (petakId) => {
-  const { rows: done } = await db(
+const sweepFinishedWaterings = async (petakId, q = db) => {
+  const { rows: done } = await q(
     `UPDATE watering_events
         SET status = 'done',
             finished_at = started_at + (COALESCE(duration_min, 0)::text || ' minutes')::interval
@@ -162,7 +213,7 @@ const sweepFinishedWaterings = async (petakId) => {
     [petakId]
   );
   if (!done.length) return;
-  await db(
+  await q(
     `UPDATE watering_commands SET status = 'expired'
       WHERE petak_id = $1 AND action = 'start' AND status = 'acked'`,
     [petakId]
@@ -170,12 +221,12 @@ const sweepFinishedWaterings = async (petakId) => {
 };
 
 // Sapuan gabungan: dipanggil pada endpoint yang sering dihubungi alat/user.
-const sweepPetak = async (petakId) => {
-  await sweepFinishedWaterings(petakId);
-  await sweepExpiredCommands(petakId);
+const sweepPetak = async (petakId, q = db) => {
+  await sweepFinishedWaterings(petakId, q);
+  await sweepExpiredCommands(petakId, q);
   // Perintah yang sudah di-ack tapi sesinya sudah selesai/dihentikan (mis. start lalu stop)
   // dilepas, supaya guard "perintah aktif" tidak memblok start berikutnya selamanya.
-  await db(
+  await q(
     `UPDATE watering_commands SET status = 'expired'
       WHERE petak_id = $1 AND status = 'acked'
         AND NOT EXISTS (SELECT 1 FROM watering_events e
@@ -462,6 +513,7 @@ app.patch(
 );
 
 // --- Perintah pompa dari sesi user (M2) ---
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 app.post(
   '/api/petaks/:id/water',
   requireAuth,
@@ -469,71 +521,105 @@ app.post(
     const { action, duration_min, durationMinutes } = req.body || {};
     if (!['start', 'stop'].includes(action)) throw new HttpError(400, 'action harus "start" atau "stop".');
     const petakId = req.params.id;
+    if (!UUID_RE.test(petakId)) throw new HttpError(404, 'Petak tidak ditemukan.');
     const { rows } = await db('SELECT id FROM petaks WHERE id = $1 AND user_id = $2', [petakId, req.user.id]);
     if (!rows[0]) throw new HttpError(404, 'Petak tidak ditemukan.');
-    await sweepPetak(petakId);
 
+    let durationMin = null;
     if (action === 'start') {
       const raw = duration_min ?? durationMinutes ?? 10;
       // Maks 15 menit: sama dengan batas pengaman firmware pompa (MAX_DURASI_DETIK).
       if (raw === null || typeof raw === 'boolean' || !Number.isInteger(Number(raw)) || Number(raw) < 5 || Number(raw) > 15) {
         throw new HttpError(400, 'duration_min harus bilangan bulat 5-15.');
       }
-      const durationMin = Number(raw);
-      const { rows: created } = await db(
-        `WITH ins AS (
-           INSERT INTO watering_commands (petak_id, action, duration_min, status, requested_by, expires_at)
-           SELECT $1, 'start', $2, 'pending', $3, now() + interval '60 seconds'
-            WHERE NOT EXISTS (SELECT 1 FROM watering_commands c
-                               WHERE c.petak_id = $1 AND c.status IN ('pending', 'sent', 'acked'))
-           RETURNING id
-         ), ev AS (
-           INSERT INTO watering_events (petak_id, trigger, status, duration_min)
-           SELECT $1, 'manual', 'running', $2 FROM ins RETURNING id
-         )
-         SELECT id FROM ins`,
-        [petakId, durationMin, req.user.id]
-      );
-      if (!created[0]) throw new HttpError(409, 'Sudah ada perintah/pompa aktif untuk petak ini.');
-      return res.status(201).json({ ok: true, command_id: created[0].id, status: 'pending', action, duration_min: durationMin });
+      durationMin = Number(raw);
     }
 
-    // stop: pompa yang sudah menyala butuh perintah stop sungguhan (event 'running'
-    // ditutup saat alat ack); perintah yang masih antre cukup dibatalkan.
-    const { rows: before } = await db(
-      `SELECT EXISTS (SELECT 1 FROM watering_commands
-                       WHERE petak_id = $1 AND action = 'start' AND status = 'acked') AS pumping,
-              EXISTS (SELECT 1 FROM watering_events WHERE petak_id = $1 AND status = 'running') AS running`,
-      [petakId]
-    );
-    if (!before[0].pumping && !before[0].running) throw new HttpError(409, 'Tidak ada penyiraman yang berjalan.');
+    // Satu perintah per petak dalam satu waktu (lihat withPetakLock).
+    const out = await withPetakLock(petakId, async (q) => {
+      await sweepPetak(petakId, q);
 
-    const { rows: queued } = await db(
-      `UPDATE watering_commands SET status = 'expired'
-        WHERE petak_id = $1 AND action = 'start' AND status IN ('pending', 'sent') RETURNING id`,
-      [petakId]
-    );
-    if (!before[0].pumping) {
-      await db(
-        `UPDATE watering_events SET status = 'stopped', finished_at = now()
-          WHERE petak_id = $1 AND status = 'running'`,
+      if (action === 'start') {
+        const { rows: active } = await q(
+          `SELECT action, status FROM watering_commands
+            WHERE petak_id = $1 AND status IN ('pending', 'sent', 'acked')
+            ORDER BY created_at DESC LIMIT 1`,
+          [petakId]
+        );
+        if (active[0]) {
+          throw new HttpError(
+            409,
+            active[0].action === 'stop'
+              ? 'Pompa sedang dimatikan, tunggu sebentar lalu coba lagi.'
+              : 'Sudah ada perintah/pompa aktif untuk petak ini.'
+          );
+        }
+        const { rows: created } = await q(
+          `INSERT INTO watering_commands (petak_id, action, duration_min, status, requested_by, expires_at)
+           VALUES ($1, 'start', $2, 'pending', $3, now() + interval '60 seconds') RETURNING id`,
+          [petakId, durationMin, req.user.id]
+        );
+        await q(
+          `INSERT INTO watering_events (petak_id, trigger, status, duration_min) VALUES ($1, 'manual', 'running', $2)`,
+          [petakId, durationMin]
+        );
+        return { code: 201, body: { ok: true, command_id: created[0].id, status: 'pending', action, duration_min: durationMin } };
+      }
+
+      // stop yang sama sudah antre -> kembalikan yang itu (klik ganda tidak menumpuk perintah).
+      const { rows: inflightStop } = await q(
+        `SELECT id, status FROM watering_commands
+          WHERE petak_id = $1 AND action = 'stop' AND status IN ('pending', 'sent')
+          ORDER BY created_at DESC LIMIT 1`,
         [petakId]
       );
-      return res.json({ ok: true, status: 'cancelled', action: 'stop', cancelled: queued.length });
-    }
+      if (inflightStop[0]) {
+        return { code: 200, body: { ok: true, command_id: inflightStop[0].id, status: inflightStop[0].status, action: 'stop', duplicate: true } };
+      }
 
-    const { rows: created } = await db(
-      `INSERT INTO watering_commands (petak_id, action, status, requested_by, expires_at)
-       VALUES ($1, 'stop', 'pending', $2, now() + interval '60 seconds')
-       RETURNING id`,
-      [petakId, req.user.id]
-    );
-    res.status(201).json({ ok: true, command_id: created[0].id, status: 'pending', action: 'stop' });
+      // stop: pompa yang sudah menyala butuh perintah stop sungguhan (event 'running'
+      // ditutup saat alat ack); perintah yang masih antre cukup dibatalkan.
+      const { rows: before } = await q(
+        `SELECT EXISTS (SELECT 1 FROM watering_commands
+                         WHERE petak_id = $1 AND action = 'start' AND status = 'acked') AS pumping,
+                EXISTS (SELECT 1 FROM watering_events WHERE petak_id = $1 AND status = 'running') AS running`,
+        [petakId]
+      );
+      if (!before[0].pumping && !before[0].running) throw new HttpError(409, 'Tidak ada penyiraman yang berjalan.');
+
+      const { rows: queued } = await q(
+        // RETURNING melihat nilai BARU, jadi status lama diambil lewat subquery.
+        `UPDATE watering_commands c SET status = 'expired'
+           FROM (SELECT id, status AS old_status FROM watering_commands
+                  WHERE petak_id = $1 AND action = 'start' AND status IN ('pending', 'sent')) o
+          WHERE c.id = o.id
+          RETURNING c.id, (o.old_status = 'sent') AS was_sent`,
+        [petakId]
+      );
+      // Start yang sudah 'sent' mungkin sudah sempat menyalakan pompa: tetap kirim stop sungguhan.
+      const maybeOn = before[0].pumping || queued.some((c) => c.was_sent);
+      if (!maybeOn) {
+        await q(
+          `UPDATE watering_events SET status = 'stopped', finished_at = now()
+            WHERE petak_id = $1 AND status = 'running'`,
+          [petakId]
+        );
+        return { code: 200, body: { ok: true, status: 'cancelled', action: 'stop', cancelled: queued.length } };
+      }
+
+      const { rows: created } = await q(
+        `INSERT INTO watering_commands (petak_id, action, status, requested_by, expires_at)
+         VALUES ($1, 'stop', 'pending', $2, now() + interval '60 seconds')
+         RETURNING id`,
+        [petakId, req.user.id]
+      );
+      return { code: 201, body: { ok: true, command_id: created[0].id, status: 'pending', action: 'stop' } };
+    });
+    res.status(out.code).json(out.body);
   })
 );
 
 // Status pompa untuk UI: sesi siram yang berjalan + perintah terakhir (pending/sent/acked/...).
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 app.get(
   '/api/petaks/:id/pump',
   requireAuth,
@@ -542,7 +628,7 @@ app.get(
     if (!UUID_RE.test(petakId)) throw new HttpError(404, 'Petak tidak ditemukan.');
     const { rows } = await db('SELECT id, last_seen_at FROM petaks WHERE id = $1 AND user_id = $2', [petakId, req.user.id]);
     if (!rows[0]) throw new HttpError(404, 'Petak tidak ditemukan.');
-    await sweepPetak(petakId);
+    await withPetakLock(petakId, (q) => sweepPetak(petakId, q));
     const { rows: ev } = await db(
       `SELECT started_at, duration_min FROM watering_events
         WHERE petak_id = $1 AND status = 'running' ORDER BY started_at DESC LIMIT 1`,
@@ -628,7 +714,7 @@ app.get(
   '/api/device/status',
   requireDevice,
   asyncRoute(async (req, res) => {
-    await sweepPetak(req.petak.id);
+    await withPetakLock(req.petak.id, (q) => sweepPetak(req.petak.id, q));
     res.json({
       petak: { id: req.petak.id, name: req.petak.name },
       threshold: req.petak.dry_threshold,
@@ -638,22 +724,89 @@ app.get(
   })
 );
 
+// Laporan keadaan dari firmware (opsional; firmware lama tidak mengirim):
+//   x-pump-state: on|off   -> keadaan relay sebenarnya
+//   x-uptime-s:  detik     -> lama alat menyala sejak boot
+const deviceReport = (req) => {
+  const st = String(req.get('x-pump-state') || '').toLowerCase();
+  const up = Number(req.get('x-uptime-s'));
+  return {
+    pumpState: st === 'on' || st === 'off' ? st : null,
+    uptimeS: Number.isFinite(up) && up >= 0 && up < 10 * 365 * 86400 ? Math.floor(up) : null,
+  };
+};
+
+// Samakan server dengan keadaan alat sebelum perintah baru dibagikan.
+const reconcileWithDevice = async (petakId, report, q) => {
+  // 1) Alat baru menyala: perintah yang dibuat SEBELUM alat boot sudah basi -> jangan dijalankan.
+  if (report.uptimeS !== null && report.uptimeS < 120) {
+    const { rows: stale } = await q(
+      `UPDATE watering_commands SET status = 'expired'
+        WHERE petak_id = $1 AND status IN ('pending', 'sent')
+          AND created_at < now() - ($2::text || ' seconds')::interval
+        RETURNING id, action`,
+      [petakId, report.uptimeS]
+    );
+    for (const c of stale) {
+      await devLog(q, petakId, 'server', 'warn', 'command_stale_after_boot', `${c.action} dibatalkan: dibuat sebelum alat menyala`, { command_id: c.id });
+    }
+  }
+  if (report.pumpState !== 'off') return;
+  // 2) Firmware meng-ack SEBELUM poll berikutnya. Masih 'sent' di poll baru = respons poll hilang.
+  const { rows: lost } = await q(
+    `UPDATE watering_commands SET status = 'failed', acked_at = now()
+      WHERE petak_id = $1 AND status = 'sent' RETURNING id, action`,
+    [petakId]
+  );
+  for (const c of lost) {
+    await devLog(q, petakId, 'server', 'warn', 'command_lost', `${c.action} tidak sampai ke alat`, { command_id: c.id });
+  }
+  // 3) Pompa sebenarnya OFF (durasi habis, failsafe, listrik putus) tapi server masih anggap jalan.
+  const { rows: hasPending } = await q(
+    `SELECT 1 FROM watering_commands WHERE petak_id = $1 AND action = 'start' AND status = 'pending' LIMIT 1`,
+    [petakId]
+  );
+  if (hasPending[0]) return; // start baru menunggu diambil: sesi 'running' itu sah
+  const { rows: closed } = await q(
+    `UPDATE watering_events SET status = 'stopped', finished_at = now()
+      WHERE petak_id = $1 AND status = 'running' RETURNING id`,
+    [petakId]
+  );
+  await q(`UPDATE watering_commands SET status = 'expired' WHERE petak_id = $1 AND status = 'acked'`, [petakId]);
+  if (closed.length) {
+    await devLog(q, petakId, 'server', 'warn', 'state_resync', 'Alat melapor pompa OFF, sesi siram ditutup');
+  }
+};
+
 app.get(
   '/api/device/commands',
   requireDevice,
   asyncRoute(async (req, res) => {
-    await sweepPetak(req.petak.id);
-    // Polling perintah = heartbeat: alat pompa tanpa sensor tetap terlihat online.
-    await db('UPDATE petaks SET last_seen_at = now() WHERE id = $1', [req.petak.id]);
-    const { rows } = await db(
-      `UPDATE watering_commands SET status = 'sent', picked_at = now()
-        WHERE id IN (SELECT id FROM watering_commands
-                      WHERE petak_id = $1 AND status = 'pending'
-                        AND (expires_at IS NULL OR expires_at >= now())
-                      ORDER BY created_at)
-        RETURNING id, action, duration_min, status, requested_by, created_at, picked_at, expires_at`,
-      [req.petak.id]
-    );
+    const petakId = req.petak.id;
+    const report = deviceReport(req);
+    const rows = await withPetakLock(petakId, async (q) => {
+      await sweepPetak(petakId, q);
+      await reconcileWithDevice(petakId, report, q);
+      // Polling perintah = heartbeat: alat pompa tanpa sensor tetap terlihat online.
+      await q(
+        `UPDATE petaks SET last_seen_at = now(), pump_state = COALESCE($2, pump_state) WHERE id = $1`,
+        [petakId, report.pumpState]
+      );
+      // SATU perintah per poll (yang terlama), tidak pernah start+stop sekaligus.
+      const { rows: picked } = await q(
+        `UPDATE watering_commands SET status = 'sent', picked_at = now()
+          WHERE id = (SELECT id FROM watering_commands
+                       WHERE petak_id = $1 AND status = 'pending'
+                         AND (expires_at IS NULL OR expires_at >= now())
+                       ORDER BY created_at LIMIT 1)
+          RETURNING id, action, duration_min, status, requested_by, created_at, picked_at, expires_at`,
+        [petakId]
+      );
+      for (const c of picked) {
+        await devLog(q, petakId, 'server', 'info', 'command_sent', `${c.action} dikirim ke alat`, { command_id: c.id, duration_min: c.duration_min });
+      }
+      return picked;
+    });
     res.json({ commands: rows });
   })
 );
@@ -665,35 +818,94 @@ app.post(
   asyncRoute(async (req, res) => {
     const result = req.body?.result;
     if (!['ok', 'failed'].includes(result)) throw new HttpError(400, 'result harus "ok" atau "failed".');
+    if (!UUID_RE.test(req.params.id)) throw new HttpError(404, 'Perintah tidak ditemukan.');
+    const petakId = req.petak.id;
+    const row = await withPetakLock(petakId, async (q) => {
+      const { rows } = await q(
+        `UPDATE watering_commands SET status = $3, acked_at = now()
+          WHERE id = $1 AND petak_id = $2 AND status IN ('pending', 'sent', 'acked')
+          RETURNING id, action, status`,
+        [req.params.id, petakId, result === 'ok' ? 'acked' : 'failed']
+      );
+      if (!rows[0]) {
+        // Perintah sudah kedaluwarsa/dibatalkan: alat akan mematikan pompa sendiri (aman).
+        await devLog(q, petakId, 'server', 'warn', 'ack_rejected', 'Ack untuk perintah yang sudah tidak berlaku', { command_id: req.params.id, result });
+        return null;
+      }
+      await devLog(q, petakId, 'server', result === 'ok' ? 'info' : 'warn', `ack_${result}`, `${rows[0].action} ${result === 'ok' ? 'dijalankan' : 'gagal'} di alat`, { command_id: rows[0].id });
+      if (result === 'failed' && rows[0].action === 'start') {
+        await q(
+          `UPDATE watering_events SET status = 'stopped', finished_at = now()
+            WHERE petak_id = $1 AND status = 'running'`,
+          [petakId]
+        );
+      }
+      // Pompa benar-benar berhenti saat alat meng-ack perintah stop.
+      if (result === 'ok' && rows[0].action === 'stop') {
+        await q(
+          `UPDATE watering_events SET status = 'stopped', finished_at = now()
+            WHERE petak_id = $1 AND status = 'running'`,
+          [petakId]
+        );
+        // Sesi selesai: lepas start + stop yang sudah di-ack supaya bisa mulai lagi.
+        await q(`UPDATE watering_commands SET status = 'expired' WHERE petak_id = $1 AND status = 'acked'`, [petakId]);
+      }
+      return rows[0];
+    });
+    if (!row) throw new HttpError(404, 'Perintah tidak ditemukan.');
+    res.json({ ok: true, command_id: row.id, status: row.status, action: row.action });
+  })
+);
+
+// --- Log perangkat ---
+// Alat mengirim catatan kejadiannya (boot, relay ON/OFF, failsafe, WiFi putus, ...).
+const LOG_LEVELS = ['info', 'warn', 'error'];
+const LOG_EVENT_RE = /^[a-z0-9_]{1,40}$/;
+app.post(
+  '/api/device/logs',
+  deviceJsonLimit,
+  requireDevice,
+  asyncRoute(async (req, res) => {
+    rateLimited(`log:${req.deviceUid}`, 20);
+    const items = Array.isArray(req.body?.logs) ? req.body.logs : [req.body];
+    if (!items.length || items.length > 20) throw new HttpError(400, 'logs harus 1-20 entri.');
+    const clean = items.map((it) => {
+      const event = String(it?.event || '');
+      if (!LOG_EVENT_RE.test(event)) throw new HttpError(400, 'event harus huruf kecil/angka/_ (maks 40).');
+      const level = LOG_LEVELS.includes(it?.level) ? it.level : 'info';
+      const message = it?.message == null ? null : String(it.message).slice(0, 200);
+      const up = Number(it?.uptime_s);
+      // Waktu kejadian = sekarang - (uptime saat kirim - uptime saat kejadian).
+      const ago = Number.isFinite(up) && Number.isFinite(Number(req.body?.uptime_s))
+        ? Math.max(0, Math.min(3600, Number(req.body.uptime_s) - up)) : 0;
+      return { event, level, message, ago, uptime: Number.isFinite(up) ? Math.floor(up) : null };
+    });
+    for (const c of clean) {
+      await db(
+        `INSERT INTO device_logs (petak_id, source, level, event, message, data, created_at)
+         VALUES ($1, 'device', $2, $3, $4, $5, now() - ($6::text || ' seconds')::interval)`,
+        [req.petak.id, c.level, c.event, c.message, c.uptime === null ? null : JSON.stringify({ uptime_s: c.uptime }), c.ago]
+      );
+    }
+    res.status(201).json({ ok: true, saved: clean.length });
+  })
+);
+
+app.get(
+  '/api/petaks/:id/device-logs',
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const petakId = req.params.id;
+    if (!UUID_RE.test(petakId)) throw new HttpError(404, 'Petak tidak ditemukan.');
+    const limit = numInRange(req.query.limit || 100, 'limit', 1, 500, { required: true, integer: true });
+    const { rows: own } = await db('SELECT id, pump_state, last_seen_at FROM petaks WHERE id = $1 AND user_id = $2', [petakId, req.user.id]);
+    if (!own[0]) throw new HttpError(404, 'Petak tidak ditemukan.');
     const { rows } = await db(
-      `UPDATE watering_commands SET status = $3, acked_at = now()
-        WHERE id = $1 AND petak_id = $2 AND status IN ('pending', 'sent', 'acked')
-        RETURNING id, action, status`,
-      [req.params.id, req.petak.id, result === 'ok' ? 'acked' : 'failed']
+      `SELECT id, source, level, event, message, data, created_at FROM device_logs
+        WHERE petak_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2`,
+      [petakId, limit]
     );
-    if (!rows[0]) throw new HttpError(404, 'Perintah tidak ditemukan.');
-    if (result === 'failed' && rows[0].action === 'start') {
-      await db(
-        `UPDATE watering_events SET status = 'stopped', finished_at = now()
-          WHERE petak_id = $1 AND status = 'running'`,
-        [req.petak.id]
-      );
-    }
-    // Pompa benar-benar berhenti saat alat meng-ack perintah stop.
-    if (result === 'ok' && rows[0].action === 'stop') {
-      await db(
-        `UPDATE watering_events SET status = 'stopped', finished_at = now()
-          WHERE petak_id = $1 AND status = 'running'`,
-        [req.petak.id]
-      );
-      // Sesi selesai: lepas start + stop yang sudah di-ack supaya bisa mulai lagi.
-      await db(
-        `UPDATE watering_commands SET status = 'expired'
-          WHERE petak_id = $1 AND status = 'acked'`,
-        [req.petak.id]
-      );
-    }
-    res.json({ ok: true, command_id: rows[0].id, status: rows[0].status, action: rows[0].action });
+    res.json({ logs: rows, pump_state: own[0].pump_state, last_seen_at: own[0].last_seen_at });
   })
 );
 
@@ -886,10 +1098,42 @@ app.use((err, _req, res, _next) => {
 });
 
 // ponytail: retensi 30 hari, ganti job terjadwal kalau data membesar.
+// Migrasi kecil yang dibutuhkan kode ini (salinan idempoten dari akhir db/schema-node.sql),
+// supaya server tetap jalan walau schema belum dijalankan manual.
+const ensurePumpSchema = async () => {
+  if (!pool) return;
+  const steps = [
+    `ALTER TABLE petaks ADD COLUMN IF NOT EXISTS pump_state text`,
+    `CREATE TABLE IF NOT EXISTS device_logs (
+       id bigserial PRIMARY KEY,
+       petak_id uuid NOT NULL REFERENCES petaks(id) ON DELETE CASCADE,
+       source text NOT NULL CHECK (source IN ('device', 'server')),
+       level text NOT NULL DEFAULT 'info' CHECK (level IN ('info', 'warn', 'error')),
+       event text NOT NULL, message text, data jsonb,
+       created_at timestamptz NOT NULL DEFAULT now())`,
+    `CREATE INDEX IF NOT EXISTS device_logs_petak_time_idx ON device_logs(petak_id, created_at DESC)`,
+    `UPDATE watering_commands c SET status = 'expired'
+      WHERE c.status IN ('pending', 'sent')
+        AND EXISTS (SELECT 1 FROM watering_commands d
+                     WHERE d.petak_id = c.petak_id AND d.status IN ('pending', 'sent')
+                       AND (d.created_at, d.id) > (c.created_at, c.id))`,
+    `CREATE UNIQUE INDEX IF NOT EXISTS watering_commands_one_inflight_uq
+       ON watering_commands(petak_id) WHERE status IN ('pending', 'sent')`,
+  ];
+  for (const sql of steps) {
+    try {
+      await pool.query(sql);
+    } catch (err) {
+      console.error('[schema]', err.code || '', err.message);
+    }
+  }
+};
+
 const housekeeping = async () => {
   if (!pool) return;
   try {
     await pool.query(`DELETE FROM readings WHERE recorded_at < now() - interval '30 days'`);
+    await pool.query(`DELETE FROM device_logs WHERE created_at < now() - interval '30 days'`);
     await pool.query('DELETE FROM sessions WHERE expires_at < now()');
   } catch (err) {
     console.error('[housekeeping]', err.code || '', err.message);
@@ -898,6 +1142,6 @@ const housekeeping = async () => {
 
 app.listen(PORT, () => {
   console.log(`Kebun Pintar jalan di :${PORT} | db=${pool ? 'on' : 'off'} | oauth=${GOOGLE_CLIENT_ID ? 'on' : 'off'}`);
-  housekeeping();
+  ensurePumpSchema().then(housekeeping);
   setInterval(housekeeping, 24 * 60 * 60 * 1000).unref?.();
 });

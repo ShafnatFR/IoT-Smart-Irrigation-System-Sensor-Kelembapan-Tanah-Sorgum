@@ -81,3 +81,29 @@ CREATE TABLE IF NOT EXISTS watering_events (
   finished_at    timestamptz
 );
 CREATE INDEX IF NOT EXISTS watering_events_petak_time_idx ON watering_events(petak_id, started_at DESC);
+
+-- Pengaman perintah pompa: paling banyak SATU perintah dalam perjalanan (pending/sent) per petak.
+-- Perintah ganda lama dikedaluwarsakan dulu supaya index bisa dibuat.
+UPDATE watering_commands c SET status = 'expired'
+ WHERE c.status IN ('pending', 'sent')
+   AND EXISTS (SELECT 1 FROM watering_commands d
+                WHERE d.petak_id = c.petak_id AND d.status IN ('pending', 'sent')
+                  AND (d.created_at, d.id) > (c.created_at, c.id));
+CREATE UNIQUE INDEX IF NOT EXISTS watering_commands_one_inflight_uq
+  ON watering_commands(petak_id) WHERE status IN ('pending', 'sent');
+
+-- Keadaan relay terakhir yang dilaporkan alat (header x-pump-state).
+ALTER TABLE petaks ADD COLUMN IF NOT EXISTS pump_state text;
+
+-- Log perangkat: kejadian dari alat (source 'device') dan dari server (source 'server').
+CREATE TABLE IF NOT EXISTS device_logs (
+  id          bigserial PRIMARY KEY,
+  petak_id    uuid NOT NULL REFERENCES petaks(id) ON DELETE CASCADE,
+  source      text NOT NULL CHECK (source IN ('device', 'server')),
+  level       text NOT NULL DEFAULT 'info' CHECK (level IN ('info', 'warn', 'error')),
+  event       text NOT NULL,
+  message     text,
+  data        jsonb,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS device_logs_petak_time_idx ON device_logs(petak_id, created_at DESC);

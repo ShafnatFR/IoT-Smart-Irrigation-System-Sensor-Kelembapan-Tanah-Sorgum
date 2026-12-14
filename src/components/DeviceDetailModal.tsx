@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { PetakData } from '../types';
 import { DeviceScanOverlay } from './DeviceScanOverlay';
+import { DeviceLogPanel } from './DeviceLogPanel';
 import { rotateDeviceToken } from '../utils/dataApi';
 
 interface DeviceDetailModalProps {
@@ -503,6 +504,9 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
                   )}
                 </div>
               )}
+
+              {/* Log perangkat: boot, relay ON/OFF, failsafe, perintah & ack */}
+              {!isPump && petak && <DeviceLogPanel petakId={petak.id} />}
 
               {/* Interval & Testing row */}
               <div className="flex items-center justify-between pt-1">

@@ -330,3 +330,38 @@ export async function fetchPetakMoisture(
     return {};
   }
 }
+/** Satu baris log perangkat (GET /api/petaks/:id/device-logs). */
+export type DeviceLog = {
+  id: number;
+  source: 'device' | 'server';
+  level: 'info' | 'warn' | 'error';
+  event: string;
+  message: string | null;
+  created_at: string;
+};
+
+export type DeviceLogs = {
+  logs: DeviceLog[];
+  pump_state: 'on' | 'off' | null;
+  last_seen_at: string | null;
+};
+
+/** Log perangkat terbaru dulu. `null` = gagal jaringan / bukan petak server. */
+export async function fetchDeviceLogs(petakId: string, limit = 50): Promise<DeviceLogs | null> {
+  if (!isServerPetakId(petakId)) return null;
+  try {
+    const res = await fetch(
+      `/api/petaks/${encodeURIComponent(petakId)}/device-logs?limit=${Math.min(500, Math.max(1, limit))}`,
+      { credentials: 'include', signal: AbortSignal.timeout(8000) }
+    );
+    if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return null;
+    const data = (await res.json()) as Partial<DeviceLogs>;
+    return {
+      logs: Array.isArray(data.logs) ? data.logs : [],
+      pump_state: data.pump_state === 'on' || data.pump_state === 'off' ? data.pump_state : null,
+      last_seen_at: typeof data.last_seen_at === 'string' ? data.last_seen_at : null,
+    };
+  } catch {
+    return null;
+  }
+}
