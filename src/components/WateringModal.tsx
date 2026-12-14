@@ -49,6 +49,8 @@ export const WateringModal: React.FC<WateringModalProps> = ({
   const [busy, setBusy] = useState(false);
   const pumpPhaseRef = useRef(pumpPhase);
   pumpPhaseRef.current = pumpPhase;
+  // Koneksi alat menurut server: true online, false offline, null belum tahu / gagal cek.
+  const [deviceOnline, setDeviceOnline] = useState<boolean | null>(null);
 
   useEffect(() => {
     if (!isOpen) {
@@ -58,6 +60,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
       setServerSession(false);
       setServerError(null);
       setPumpPhase('idle');
+      setDeviceOnline(null);
       return;
     }
 
@@ -102,6 +105,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
     const check = async () => {
       const s = await fetchPumpStatus(petak.id);
       if (stopped || !s) return;
+      setDeviceOnline(s.online ?? null);
       const cmd = s.command;
       if (s.running) {
         if (cmd?.action === 'start' && cmd.status === 'acked') setPumpPhase('on');
@@ -134,6 +138,22 @@ export const WateringModal: React.FC<WateringModalProps> = ({
       clearTimeout(t);
     };
   }, [isOpen, serverSession, petak.id]);
+
+  // Sebelum mulai: cek koneksi alat tiap 3 dtk. Mulai hanya boleh kalau alat ONLINE.
+  useEffect(() => {
+    if (!isOpen || isDemo || serverSession) return;
+    let stopped = false;
+    const check = async () => {
+      const s = await fetchPumpStatus(petak.id);
+      if (!stopped) setDeviceOnline(s ? (s.online ?? null) : null);
+    };
+    void check();
+    const t = setInterval(check, 3000);
+    return () => {
+      stopped = true;
+      clearInterval(t);
+    };
+  }, [isOpen, isDemo, serverSession, petak.id]);
 
   if (!isOpen) return null;
 
@@ -180,9 +200,17 @@ export const WateringModal: React.FC<WateringModalProps> = ({
 
   // Alat asli tidak bisa "dijeda": tombol utama hanya Mulai, berhenti lewat Stop.
   const canPause = isDemo;
-  const onPrimary = () => (isRunning ? (canPause ? setIsRunning(false) : undefined) : void handleStart());
+  // Alat asli offline / belum pasti: tombol Mulai dikunci (server juga menolak).
+  const startBlocked = !isDemo && !isRunning && deviceOnline !== true;
+  const onPrimary = () => (isRunning ? (canPause ? setIsRunning(false) : undefined) : startBlocked ? undefined : void handleStart());
   const statusText = isDemo
     ? 'Mode contoh — tidak terhubung ke alat'
+    : deviceOnline === false && isRunning
+      ? 'Koneksi alat terputus — pompa mati otomatis maks. 60 dtk'
+    : deviceOnline === false
+      ? 'Alat offline — pompa tidak bisa dinyalakan'
+    : deviceOnline === null && !isRunning
+      ? 'Memeriksa koneksi alat…'
     : pumpPhase === 'on'
       ? 'Pompa menyala (dikonfirmasi alat)'
       : pumpPhase === 'waiting'
@@ -247,7 +275,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
                   {(!isRunning || canPause) && (
                   <button
                     onClick={onPrimary}
-                    disabled={busy}
+                    disabled={busy || startBlocked}
                     title={isRunning ? 'Jeda Penyiraman' : 'Mulai Penyiraman'}
                     aria-label={isRunning ? 'Jeda penyiraman' : 'Lanjutkan penyiraman'}
                     className="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center transition-colors cursor-pointer"
@@ -387,7 +415,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
               <p className="text-xs text-[#5a6167] dark:text-[#9aa399] mt-1">
                 Sisa waktu penyiraman petak kebun
               </p>
-              <p className={`text-[12px] font-semibold mt-1 ${pumpPhase === 'on' ? 'text-[#1b5e20] dark:text-[#81c784]' : isDemo ? 'text-amber-600 dark:text-amber-300' : 'text-[#5a6167] dark:text-[#9aa399]'}`}>
+              <p className={`text-[12px] font-semibold mt-1 ${deviceOnline === false && !isDemo ? 'text-[#b71c1c] dark:text-red-300' : pumpPhase === 'on' ? 'text-[#1b5e20] dark:text-[#81c784]' : isDemo ? 'text-amber-600 dark:text-amber-300' : 'text-[#5a6167] dark:text-[#9aa399]'}`}>
                 {statusText}
               </p>
 
@@ -404,9 +432,9 @@ export const WateringModal: React.FC<WateringModalProps> = ({
                 {(!isRunning || canPause) && (
                 <button
                   onClick={onPrimary}
-                  disabled={busy}
+                  disabled={busy || startBlocked}
                   aria-label={isRunning ? 'Jeda penyiraman' : 'Mulai penyiraman'}
-                  className={`h-12 px-5 rounded-full text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition-colors cursor-pointer ${
+                  className={`h-12 px-5 rounded-full text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${
                     isRunning ? 'bg-amber-500 hover:bg-amber-600' : 'bg-[#1b5e20] hover:bg-[#102f15]'
                   }`}
                 >

@@ -220,8 +220,40 @@ const sweepFinishedWaterings = async (petakId, q = db) => {
   );
 };
 
+// Alat dianggap ONLINE kalau menghubungi server dalam DEVICE_ONLINE_S terakhir
+// (long-poll balik tiap ~20 dtk, firmware lama poll tiap 5 dtk).
+const DEVICE_ONLINE_S = 45;
+// Lewat batas ini alat pasti sudah mematikan pompa sendiri (FAILSAFE 60 dtk) -> sesi ditutup.
+const DEVICE_LOST_S = 75;
+const isOnlineSql = `(last_seen_at IS NOT NULL AND last_seen_at > now() - interval '${DEVICE_ONLINE_S} seconds')`;
+
+// Alat hilang lama: perintah yang belum jalan dibatalkan, sesi siram ditutup.
+// Status yang tidak bisa dipastikan tidak boleh tampil sebagai "menyiram".
+const sweepOfflineDevice = async (petakId, q = db) => {
+  const { rows } = await q(
+    `SELECT 1 FROM petaks WHERE id = $1
+        AND (last_seen_at IS NULL OR last_seen_at < now() - interval '${DEVICE_LOST_S} seconds')`,
+    [petakId]
+  );
+  if (!rows[0]) return;
+  const { rows: cmds } = await q(
+    `UPDATE watering_commands SET status = 'expired'
+      WHERE petak_id = $1 AND status IN ('pending', 'sent', 'acked') RETURNING id`,
+    [petakId]
+  );
+  const { rows: evs } = await q(
+    `UPDATE watering_events SET status = 'stopped', finished_at = now()
+      WHERE petak_id = $1 AND status = 'running' RETURNING id`,
+    [petakId]
+  );
+  if (cmds.length || evs.length) {
+    await devLog(q, petakId, 'server', 'warn', 'device_offline', 'Alat offline: perintah dibatalkan, sesi siram ditutup (pompa mati oleh failsafe alat)');
+  }
+};
+
 // Sapuan gabungan: dipanggil pada endpoint yang sering dihubungi alat/user.
 const sweepPetak = async (petakId, q = db) => {
+  await sweepOfflineDevice(petakId, q);
   await sweepFinishedWaterings(petakId, q);
   await sweepExpiredCommands(petakId, q);
   // Perintah yang sudah di-ack tapi sesinya sudah selesai/dihentikan (mis. start lalu stop)
@@ -540,6 +572,22 @@ app.post(
       await sweepPetak(petakId, q);
 
       if (action === 'start') {
+        // Alat offline: jangan antrekan start (bisa menyala tiba-tiba saat alat kembali).
+        const { rows: dev } = await q(
+          `SELECT ${isOnlineSql} AS online,
+                  floor(extract(epoch FROM now() - last_seen_at))::int AS ago_s
+             FROM petaks WHERE id = $1`,
+          [petakId]
+        );
+        if (!dev[0]?.online) {
+          const ago = dev[0]?.ago_s;
+          throw new HttpError(
+            409,
+            ago == null
+              ? 'Alat belum pernah terhubung. Pompa tidak bisa dinyalakan.'
+              : `Alat offline (terakhir terhubung ${ago < 120 ? `${ago} detik` : `${Math.round(ago / 60)} menit`} lalu). Pompa tidak bisa dinyalakan.`
+          );
+        }
         const { rows: active } = await q(
           `SELECT action, status FROM watering_commands
             WHERE petak_id = $1 AND status IN ('pending', 'sent', 'acked')
@@ -628,9 +676,10 @@ app.get(
   asyncRoute(async (req, res) => {
     const petakId = req.params.id;
     if (!UUID_RE.test(petakId)) throw new HttpError(404, 'Petak tidak ditemukan.');
-    const { rows } = await db('SELECT id, last_seen_at FROM petaks WHERE id = $1 AND user_id = $2', [petakId, req.user.id]);
-    if (!rows[0]) throw new HttpError(404, 'Petak tidak ditemukan.');
+    const { rows: own } = await db('SELECT id FROM petaks WHERE id = $1 AND user_id = $2', [petakId, req.user.id]);
+    if (!own[0]) throw new HttpError(404, 'Petak tidak ditemukan.');
     await withPetakLock(petakId, (q) => sweepPetak(petakId, q));
+    const { rows } = await db(`SELECT last_seen_at, pump_state, ${isOnlineSql} AS online FROM petaks WHERE id = $1`, [petakId]);
     const { rows: ev } = await db(
       `SELECT started_at, duration_min FROM watering_events
         WHERE petak_id = $1 AND status = 'running' ORDER BY started_at DESC LIMIT 1`,
@@ -647,6 +696,8 @@ app.get(
       duration_min: ev[0]?.duration_min ?? null,
       command: cmd[0] ?? null,
       last_seen_at: rows[0].last_seen_at,
+      online: rows[0].online,
+      pump_state: rows[0].pump_state,
       server_time: new Date().toISOString(),
     });
   })

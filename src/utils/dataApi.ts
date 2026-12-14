@@ -92,6 +92,9 @@ export type PumpStatus = {
   duration_min: number | null;
   command: { id: string; action: 'start' | 'stop'; status: string } | null;
   last_seen_at: string | null;
+  /** Alat menghubungi server dalam 45 dtk terakhir (dihitung server). */
+  online?: boolean;
+  pump_state?: 'on' | 'off' | null;
   server_time: string;
 };
 
