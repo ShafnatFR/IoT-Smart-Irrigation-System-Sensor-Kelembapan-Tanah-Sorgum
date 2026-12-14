@@ -676,8 +676,6 @@ export default function App() {
                   onOpenWhatsAppPreview={() => setWhatsAppModalOpen(true)}
                   darkMode={darkMode}
                   onToggleDarkMode={handleToggleTheme}
-                  fontSizePercent={fontSizePercent}
-                  onFontSizeChange={handleFontSizeChange}
                 />
               )}
             </>

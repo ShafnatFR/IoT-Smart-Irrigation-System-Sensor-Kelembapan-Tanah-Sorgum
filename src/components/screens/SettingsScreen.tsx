@@ -9,7 +9,6 @@ import {
   Send,
   Sun,
   Moon,
-  Sliders,
   Globe,
   Key,
 } from 'lucide-react';
@@ -27,8 +26,6 @@ interface SettingsScreenProps {
   onOpenWhatsAppPreview: () => void;
   darkMode: boolean;
   onToggleDarkMode: () => void;
-  fontSizePercent: number;
-  onFontSizeChange: (val: number) => void;
 }
 
 export const SettingsScreen: React.FC<SettingsScreenProps> = ({
@@ -41,8 +38,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
   onOpenWhatsAppPreview,
   darkMode,
   onToggleDarkMode,
-  fontSizePercent,
-  onFontSizeChange,
 }) => {
   const [phoneInput, setPhoneInput] = useState(settings.whatsappNumber);
   const [phoneSavedToast, setPhoneSavedToast] = useState(false);
@@ -356,65 +351,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
 
       </div>
       <div className="space-y-5">
-      {/* Section 4: Ukuran Teks Aplikasi (Bisa digeser kanan & kiri) */}
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between px-1">
-          <div className="flex items-center gap-2">
-            <Sliders className="w-4 h-4 text-[#1b5e20] dark:text-[#81c784]" />
-            <h2 className="text-[14.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
-              Ukuran Teks Aplikasi
-            </h2>
-          </div>
-          <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-[#e8f5e9] dark:bg-[#1b3d22] text-[#1b5e20] dark:text-[#81c784]">
-            {fontSizePercent}% {fontSizePercent === 100 ? '(Standar)' : fontSizePercent < 100 ? '(Kecil)' : fontSizePercent > 115 ? '(Sangat Besar)' : '(Besar)'}
-          </span>
-        </div>
-
-        <div className="bg-white dark:bg-[#1e2220] rounded-2xl p-4 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-[#5a6167] dark:text-[#9aa399]">
-              Geser slider ke kanan atau kiri:
-            </span>
-            {fontSizePercent !== 100 && (
-              <button
-                type="button"
-                onClick={() => onFontSizeChange(100)}
-                className="text-[11px] font-semibold text-[#1b5e20] dark:text-[#81c784] hover:underline flex items-center gap-1 cursor-pointer"
-              >
-                <RotateCcw className="w-3 h-3" />
-                <span>Atur ke Standar</span>
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-3 pt-1">
-            <span className="text-[12px] font-bold text-[#5a6167] dark:text-[#9aa399]">A-</span>
-            <input
-              type="range"
-              min={85}
-              max={130}
-              step={5}
-              value={fontSizePercent}
-              onChange={(e) => onFontSizeChange(Number(e.target.value))}
-              aria-label="Geser untuk mengatur ukuran font aplikasi"
-              className="w-full h-2.5 bg-[#eceeec] dark:bg-[#2c332e] rounded-lg appearance-none cursor-ew-resize accent-[#1b5e20] dark:accent-[#81c784]"
-            />
-            <span className="text-[16px] font-extrabold text-[#1a1c1e] dark:text-[#eff1ef]">A+</span>
-          </div>
-
-          <div className="flex justify-between text-[11px] text-[#5a6167] dark:text-[#9aa399]">
-            <button type="button" onClick={() => onFontSizeChange(85)} className="hover:text-[#1b5e20] cursor-pointer">85% (Kecil)</button>
-            <button type="button" onClick={() => onFontSizeChange(100)} className="hover:text-[#1b5e20] cursor-pointer font-bold">100% (Normal)</button>
-            <button type="button" onClick={() => onFontSizeChange(115)} className="hover:text-[#1b5e20] cursor-pointer">115% (Besar)</button>
-            <button type="button" onClick={() => onFontSizeChange(130)} className="hover:text-[#1b5e20] cursor-pointer">130% (Ekstra)</button>
-          </div>
-
-          <p className="text-[11px] text-[#5a6167] dark:text-[#9aa399] pt-1 border-t border-[#f2f4f2] dark:border-[#2c332e]">
-            Contoh tampilan: Teks ini otomatis menyesuaikan ukuran font saat digeser ke kanan atau kiri.
-          </p>
-        </div>
-      </div>
-
       {/* Action Buttons */}
       <div className="space-y-2.5 pt-2">
         <button
