@@ -35,7 +35,7 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
   };
 
   const handleIncreaseDuration = () => {
-    setDurationMinutes((prev) => Math.min(60, prev + 5));
+    setDurationMinutes((prev) => Math.min(15, prev + 5));
   };
 
   return (
@@ -288,7 +288,7 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
               <input
                 type="range"
                 min={5}
-                max={60}
+                max={15}
                 step={5}
                 value={durationMinutes}
                 onChange={(e) => setDurationMinutes(Number(e.target.value))}
@@ -297,8 +297,8 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
               />
               <div className="flex justify-between text-[11px] text-[#5a6167] dark:text-[#9aa399] mt-1.5">
                 <span>5 mnt (cepat)</span>
-                <span>30 mnt</span>
-                <span>60 mnt (lama)</span>
+                <span>10 mnt</span>
+                <span>15 mnt (maks)</span>
               </div>
             </div>
           </div>

@@ -80,7 +80,34 @@ export async function fetchReadings(
 
 /** Batas durasi penyiraman yang diterima server (menit). */
 export const MIN_WATER_MINUTES = 5;
-export const MAX_WATER_MINUTES = 60;
+export const MAX_WATER_MINUTES = 15; // sama dengan batas pengaman firmware pompa
+
+/** UUID = petak asli dari server; selain itu (mis. "petak-a") = data contoh/demo. */
+export const isServerPetakId = (id: string): boolean =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+
+export type PumpStatus = {
+  running: boolean;
+  started_at: string | null;
+  duration_min: number | null;
+  command: { id: string; action: 'start' | 'stop'; status: string } | null;
+  last_seen_at: string | null;
+  server_time: string;
+};
+
+/** Status pompa dari server. `null` = gagal jaringan / belum login. */
+export async function fetchPumpStatus(petakId: string): Promise<PumpStatus | null> {
+  try {
+    const res = await fetch(`/api/petaks/${encodeURIComponent(petakId)}/pump`, {
+      credentials: 'include',
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok || !(res.headers.get('content-type') ?? '').includes('json')) return null;
+    return (await res.json()) as PumpStatus;
+  } catch {
+    return null;
+  }
+}
 
 /** Ambil `error` (string) dari body JSON server, kalau ada. */
 const readError = (data: unknown): string | undefined => {
@@ -142,7 +169,7 @@ export async function startWatering(
     `/api/petaks/${encodeURIComponent(petakId)}/water`,
     { action: 'start', duration_min: duration }
   );
-  if (!res) return { ok: false };
+  if (!res) return { ok: false, error: 'Tidak terhubung ke server. Cek internet atau login ulang.' };
   if (!res.ok) return { ok: false, error: readError(data) ?? `Server menolak (${res.status})` };
   return { ok: true, commandId: readString(data, 'command_id') };
 }
@@ -157,7 +184,7 @@ export async function stopWatering(
     `/api/petaks/${encodeURIComponent(petakId)}/water`,
     { action: 'stop' }
   );
-  if (!res) return { ok: false };
+  if (!res) return { ok: false, error: 'Tidak terhubung ke server. Perintah stop belum terkirim, coba lagi.' };
   if (!res.ok) return { ok: false, error: readError(data) ?? `Server menolak (${res.status})` };
   const cancelled = data && typeof data === 'object' ? (data as { cancelled?: unknown }).cancelled : undefined;
   return {

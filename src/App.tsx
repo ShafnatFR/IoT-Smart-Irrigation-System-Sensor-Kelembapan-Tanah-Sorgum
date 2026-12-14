@@ -307,6 +307,7 @@ export default function App() {
   const handleCompleteWatering = (
     petakId: string,
     duration: number,
+    loggedByServer = false,
   ) => {
     // 1. Update petak moisture to safe 38%
     setPetaks((prev) =>
@@ -344,13 +345,17 @@ export default function App() {
     setLogs((prev) => [newLog, ...prev]);
 
     // Catat ke server (kalau login) lalu tarik ulang riwayat nyata.
-    void createWateringEvent({
-      petakId: target.id,
-      trigger: 'manual',
-      status: 'done',
-      durationMinutes: duration,
-      waterLiters: duration * 2,
-    }).then(() => reloadLogs());
+    if (loggedByServer) {
+      reloadLogs();
+    } else {
+      void createWateringEvent({
+        petakId: target.id,
+        trigger: 'manual',
+        status: 'done',
+        durationMinutes: duration,
+        waterLiters: duration * 2,
+      }).then(() => reloadLogs());
+    }
 
     // 3. Update chart point Min 28
     setSevenDayPoints((prev) =>

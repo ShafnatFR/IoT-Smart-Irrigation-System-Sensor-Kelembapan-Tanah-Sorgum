@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   Droplets,
   CheckCircle,
@@ -9,7 +9,7 @@ import {
   Pause,
 } from 'lucide-react';
 import { PetakData } from '../types';
-import { startWatering, stopWatering } from '../utils/dataApi';
+import { fetchPumpStatus, isServerPetakId, startWatering, stopWatering } from '../utils/dataApi';
 
 interface WateringModalProps {
   isOpen: boolean;
@@ -19,7 +19,7 @@ interface WateringModalProps {
   onStopWatering: () => void;
   petak: PetakData;
   durationMinutes: number;
-  onCompleteWatering: (petakId: string, durationMinutes: number) => void;
+  onCompleteWatering: (petakId: string, durationMinutes: number, loggedByServer?: boolean) => void;
   onMoistureChange?: (petakId: string, moisture: number) => void;
 }
 
@@ -42,6 +42,13 @@ export const WateringModal: React.FC<WateringModalProps> = ({
   // tidak mengirim start berulang (server akan menjawab 409).
   const [serverSession, setServerSession] = useState(false);
   const [serverError, setServerError] = useState<string | null>(null);
+  // Petak asli (UUID) dikendalikan alat lewat server; petak contoh hanya simulasi lokal.
+  const isDemo = !isServerPetakId(petak.id);
+  // waiting = perintah terkirim, alat belum konfirmasi; on = alat sudah menyalakan pompa.
+  const [pumpPhase, setPumpPhase] = useState<'idle' | 'waiting' | 'on'>('idle');
+  const [busy, setBusy] = useState(false);
+  const pumpPhaseRef = useRef(pumpPhase);
+  pumpPhaseRef.current = pumpPhase;
 
   useEffect(() => {
     if (!isOpen) {
@@ -50,6 +57,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
       setIsRunning(false);
       setServerSession(false);
       setServerError(null);
+      setPumpPhase('idle');
       return;
     }
 
@@ -86,36 +94,99 @@ export const WateringModal: React.FC<WateringModalProps> = ({
     onMoistureChange?.(petak.id, currentMoisture);
   }, [currentMoisture, petak.id, onMoistureChange]);
 
+  // Pantau status pompa di server selama sesi berjalan: konfirmasi alat, sisa waktu,
+  // dan hentikan tampilan kalau alat tidak merespons (perintah kedaluwarsa/gagal).
+  useEffect(() => {
+    if (!isOpen || !serverSession) return;
+    let stopped = false;
+    const check = async () => {
+      const s = await fetchPumpStatus(petak.id);
+      if (stopped || !s) return;
+      const cmd = s.command;
+      if (s.running) {
+        if (cmd?.action === 'start' && cmd.status === 'acked') setPumpPhase('on');
+        if (s.started_at && s.duration_min) {
+          const drift = Date.now() - new Date(s.server_time).getTime();
+          const endMs = new Date(s.started_at).getTime() + s.duration_min * 60000 + drift;
+          setSecondsRemaining(Math.max(0, Math.round((endMs - Date.now()) / 1000)));
+        }
+        return;
+      }
+      // Sesi sudah tidak berjalan di server.
+      setServerSession(false);
+      setIsRunning(false);
+      setPumpPhase('idle');
+      if (cmd?.action === 'start' && (cmd.status === 'expired' || cmd.status === 'failed') && pumpPhaseRef.current !== 'on') {
+        setServerError('Alat tidak merespons dalam 60 detik (offline?). Pompa tidak menyala.');
+      } else {
+        setIsCompleted(true);
+      }
+    };
+    void check();
+    const t = setInterval(check, 3000);
+    return () => {
+      stopped = true;
+      clearInterval(t);
+    };
+  }, [isOpen, serverSession, petak.id]);
+
   if (!isOpen) return null;
 
-  // Mulai/lanjutkan: kirim perintah 'start' ke server sekali per sesi.
+  // Mulai: petak asli harus diterima server dulu; tampilan tidak boleh "menyiram"
+  // kalau perintah tidak sampai ke alat.
   const handleStart = async () => {
     setServerError(null);
-    if (!serverSession) {
-      const res = await startWatering(petak.id, durationMinutes);
-      if (res.ok) {
-        setServerSession(true);
-      } else if (res.error) {
-        // ditolak server (mis. 409 sesi aktif): pesan kecil di modal, hitungan tetap jalan
-        setServerError(res.error);
-      }
+    if (isDemo) {
+      setIsRunning(true);
+      return;
     }
+    if (serverSession) {
+      setIsRunning(true);
+      return;
+    }
+    setBusy(true);
+    const res = await startWatering(petak.id, durationMinutes);
+    setBusy(false);
+    if (!res.ok) {
+      setServerError(res.error ?? 'Perintah ditolak server.');
+      return;
+    }
+    setServerSession(true);
+    setPumpPhase('waiting');
     setIsRunning(true);
   };
 
-  // Hentikan: beri tahu server kalau ada sesi, lalu jalankan alur lokal yang sudah ada.
+  // Hentikan: petak asli kirim stop ke server; modal hanya ditutup kalau stop terkirim.
   const handleStop = async () => {
     setServerError(null);
-    if (serverSession) {
+    if (!isDemo && (serverSession || pumpPhase !== 'idle')) {
+      setBusy(true);
       const res = await stopWatering(petak.id);
+      setBusy(false);
+      if (!res.ok && res.error && !/Tidak ada penyiraman/i.test(res.error)) {
+        setServerError(res.error);
+        return;
+      }
       setServerSession(false);
-      if (!res.ok && res.error) setServerError(res.error);
+      setPumpPhase('idle');
     }
     onStopWatering();
   };
 
+  // Alat asli tidak bisa "dijeda": tombol utama hanya Mulai, berhenti lewat Stop.
+  const canPause = isDemo;
+  const onPrimary = () => (isRunning ? (canPause ? setIsRunning(false) : undefined) : void handleStart());
+  const statusText = isDemo
+    ? 'Mode contoh — tidak terhubung ke alat'
+    : pumpPhase === 'on'
+      ? 'Pompa menyala (dikonfirmasi alat)'
+      : pumpPhase === 'waiting'
+        ? 'Menunggu alat menyalakan pompa…'
+        : 'Tekan Mulai untuk menyalakan pompa';
+
   const handleFinish = () => {
-    onCompleteWatering(petak.id, durationMinutes);
+    // Petak asli: riwayat sudah dicatat server (watering_events), jangan dobel.
+    onCompleteWatering(petak.id, durationMinutes, !isDemo);
   };
 
   const minutes = Math.floor(secondsRemaining / 60);
@@ -146,7 +217,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
             <div className="flex-1 min-w-0 text-left">
               <div className="flex items-center gap-1.5">
                 <span className="text-[12.5px] font-bold truncate leading-tight text-white">
-                  {isCompleted ? 'Penyiraman Selesai' : isRunning ? `Menyiram ${petak.name}` : `${petak.name} — Dijeda`}
+                  {isCompleted ? 'Penyiraman Selesai' : isRunning ? `Menyiram ${petak.name}` : `${petak.name} — ${isDemo ? 'Dijeda' : 'Siap'}`}
                 </span>
                 <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-black/30 text-emerald-200 font-mono font-bold shrink-0">
                   {timeFormatted}
@@ -168,9 +239,11 @@ export const WateringModal: React.FC<WateringModalProps> = ({
                 </button>
               ) : (
                 <>
+                  {(!isRunning || canPause) && (
                   <button
-                    onClick={() => (isRunning ? setIsRunning(false) : void handleStart())}
-                    title={isRunning ? 'Jeda Penyiraman' : 'Lanjutkan Penyiraman'}
+                    onClick={onPrimary}
+                    disabled={busy}
+                    title={isRunning ? 'Jeda Penyiraman' : 'Mulai Penyiraman'}
                     aria-label={isRunning ? 'Jeda penyiraman' : 'Lanjutkan penyiraman'}
                     className="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center transition-colors cursor-pointer"
                   >
@@ -180,6 +253,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
                       <Play className="w-3.5 h-3.5 text-white fill-white" />
                     )}
                   </button>
+                  )}
                   <button
                     onClick={() => void handleStop()}
                     title="Hentikan Penyiraman"
@@ -217,7 +291,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
             </div>
             <div>
               <h3 className="font-bold text-[15px] leading-tight">
-                {isCompleted ? 'Penyiraman Selesai!' : 'Mesin Air Menyiram...'}
+                {isCompleted ? 'Penyiraman Selesai!' : isRunning ? 'Mesin Air Menyiram...' : 'Siram Petak'}
               </h3>
               <p className="text-[12px] text-green-100">
                 {petak.name} • {petak.variety}
@@ -291,7 +365,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
                       isRunning ? 'text-[#0369a1] dark:text-[#7dd3fc]' : 'text-amber-600 dark:text-amber-300'
                     }`}
                   >
-                    {isRunning ? 'Menyiram' : 'Dijeda'}
+                    {isRunning ? 'Menyiram' : isDemo ? 'Dijeda' : 'Siap'}
                   </span>
                 </>
               )}
@@ -308,6 +382,9 @@ export const WateringModal: React.FC<WateringModalProps> = ({
               <p className="text-xs text-[#5a6167] dark:text-[#9aa399] mt-1">
                 Sisa waktu penyiraman petak kebun
               </p>
+              <p className={`text-[12px] font-semibold mt-1 ${pumpPhase === 'on' ? 'text-[#1b5e20] dark:text-[#81c784]' : isDemo ? 'text-amber-600 dark:text-amber-300' : 'text-[#5a6167] dark:text-[#9aa399]'}`}>
+                {statusText}
+              </p>
 
               {/* Progress Bar */}
               <div className="w-full bg-[#eceeec] dark:bg-[#2a302c] rounded-full h-2.5 my-3 overflow-hidden">
@@ -319,8 +396,10 @@ export const WateringModal: React.FC<WateringModalProps> = ({
 
               {/* Kontrol penyiraman: Play (mulai) / Pause (jeda) + Stop */}
               <div className="flex items-center justify-center gap-2.5 my-3">
+                {(!isRunning || canPause) && (
                 <button
-                  onClick={() => (isRunning ? setIsRunning(false) : void handleStart())}
+                  onClick={onPrimary}
+                  disabled={busy}
                   aria-label={isRunning ? 'Jeda penyiraman' : 'Mulai penyiraman'}
                   className={`h-12 px-5 rounded-full text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition-colors cursor-pointer ${
                     isRunning ? 'bg-amber-500 hover:bg-amber-600' : 'bg-[#1b5e20] hover:bg-[#102f15]'
@@ -331,10 +410,12 @@ export const WateringModal: React.FC<WateringModalProps> = ({
                   ) : (
                     <Play className="w-5 h-5 fill-white text-white" />
                   )}
-                  {isRunning ? 'Pause' : 'Play'}
+                  {busy ? 'Mengirim…' : isRunning ? 'Pause' : 'Mulai'}
                 </button>
+                )}
                 <button
                   onClick={() => void handleStop()}
+                  disabled={busy}
                   aria-label="Hentikan penyiraman"
                   className="h-12 px-5 rounded-full bg-[#b71c1c] hover:bg-red-700 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-md transition-colors cursor-pointer"
                 >

@@ -173,6 +173,15 @@ const sweepFinishedWaterings = async (petakId) => {
 const sweepPetak = async (petakId) => {
   await sweepFinishedWaterings(petakId);
   await sweepExpiredCommands(petakId);
+  // Perintah yang sudah di-ack tapi sesinya sudah selesai/dihentikan (mis. start lalu stop)
+  // dilepas, supaya guard "perintah aktif" tidak memblok start berikutnya selamanya.
+  await db(
+    `UPDATE watering_commands SET status = 'expired'
+      WHERE petak_id = $1 AND status = 'acked'
+        AND NOT EXISTS (SELECT 1 FROM watering_events e
+                         WHERE e.petak_id = $1 AND e.status = 'running')`,
+    [petakId]
+  );
 };
 
 // Autentikasi alat: petak hanya diturunkan dari UID+token, tidak dari body.
@@ -466,8 +475,9 @@ app.post(
 
     if (action === 'start') {
       const raw = duration_min ?? durationMinutes ?? 10;
-      if (raw === null || typeof raw === 'boolean' || !Number.isInteger(Number(raw)) || Number(raw) < 5 || Number(raw) > 60) {
-        throw new HttpError(400, 'duration_min harus bilangan bulat 5-60.');
+      // Maks 15 menit: sama dengan batas pengaman firmware pompa (MAX_DURASI_DETIK).
+      if (raw === null || typeof raw === 'boolean' || !Number.isInteger(Number(raw)) || Number(raw) < 5 || Number(raw) > 15) {
+        throw new HttpError(400, 'duration_min harus bilangan bulat 5-15.');
       }
       const durationMin = Number(raw);
       const { rows: created } = await db(
@@ -519,6 +529,38 @@ app.post(
       [petakId, req.user.id]
     );
     res.status(201).json({ ok: true, command_id: created[0].id, status: 'pending', action: 'stop' });
+  })
+);
+
+// Status pompa untuk UI: sesi siram yang berjalan + perintah terakhir (pending/sent/acked/...).
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+app.get(
+  '/api/petaks/:id/pump',
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const petakId = req.params.id;
+    if (!UUID_RE.test(petakId)) throw new HttpError(404, 'Petak tidak ditemukan.');
+    const { rows } = await db('SELECT id, last_seen_at FROM petaks WHERE id = $1 AND user_id = $2', [petakId, req.user.id]);
+    if (!rows[0]) throw new HttpError(404, 'Petak tidak ditemukan.');
+    await sweepPetak(petakId);
+    const { rows: ev } = await db(
+      `SELECT started_at, duration_min FROM watering_events
+        WHERE petak_id = $1 AND status = 'running' ORDER BY started_at DESC LIMIT 1`,
+      [petakId]
+    );
+    const { rows: cmd } = await db(
+      `SELECT id, action, status, created_at, acked_at FROM watering_commands
+        WHERE petak_id = $1 ORDER BY created_at DESC LIMIT 1`,
+      [petakId]
+    );
+    res.json({
+      running: Boolean(ev[0]),
+      started_at: ev[0]?.started_at ?? null,
+      duration_min: ev[0]?.duration_min ?? null,
+      command: cmd[0] ?? null,
+      last_seen_at: rows[0].last_seen_at,
+      server_time: new Date().toISOString(),
+    });
   })
 );
 
@@ -642,6 +684,12 @@ app.post(
       await db(
         `UPDATE watering_events SET status = 'stopped', finished_at = now()
           WHERE petak_id = $1 AND status = 'running'`,
+        [req.petak.id]
+      );
+      // Sesi selesai: lepas start + stop yang sudah di-ack supaya bisa mulai lagi.
+      await db(
+        `UPDATE watering_commands SET status = 'expired'
+          WHERE petak_id = $1 AND status = 'acked'`,
         [req.petak.id]
       );
     }
