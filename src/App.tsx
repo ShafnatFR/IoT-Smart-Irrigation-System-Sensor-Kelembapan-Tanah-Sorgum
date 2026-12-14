@@ -30,6 +30,16 @@ import { formatWhatsAppMessage } from './utils/telemetry';
 import { parseHash, hashFor, isTabVisible } from './utils/slug';
 import { fetchPetaks } from './utils/petaks';
 
+// Empty state bersama: akun tanpa alat IoT tidak boleh bikin layar crash (petaks kosong).
+const NoDeviceNotice = () => (
+  <div className="rounded-2xl border border-dashed border-[#c8d6c8] dark:border-[#33503a] bg-white dark:bg-[#1a231c] px-5 py-8 text-center">
+    <p className="text-[13.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">Belum ada alat terdaftar</p>
+    <p className="text-[12px] text-[#5a6167] dark:text-[#9aa399] mt-1 leading-snug">
+      Tambahkan alat IoT di menu Pengaturan supaya petak dan kelembapan tanahnya muncul di sini.
+    </p>
+  </div>
+);
+
 export default function App() {
   const [currentTab, setCurrentTab] = useState<TabType>('beranda');
   const [showAllLogs, setShowAllLogs] = useState(false);
@@ -487,7 +497,8 @@ export default function App() {
                 />
               )}
 
-              {currentTab === 'siram' && (
+              {currentTab === 'siram' && petaks.length === 0 && <NoDeviceNotice />}
+              {currentTab === 'siram' && petaks.length > 0 && (
                 <WateringScreen
                   petaks={petaks}
                   selectedPetakId={selectedPetakId}
@@ -496,7 +507,8 @@ export default function App() {
                   onStartWatering={handleStartWateringFromScreen}
                 />
               )}
-              {currentTab === 'riwayat' && settings.riwayatTampilan === 'grafik' && (
+              {currentTab === 'riwayat' && settings.riwayatTampilan === 'grafik' && petaks.length === 0 && <NoDeviceNotice />}
+              {currentTab === 'riwayat' && settings.riwayatTampilan === 'grafik' && petaks.length > 0 && (
                 <HistoryScreen
                   petaks={petaks}
                   selectedPetakId={selectedPetakId}
