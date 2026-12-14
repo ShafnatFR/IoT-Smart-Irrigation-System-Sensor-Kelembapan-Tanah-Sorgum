@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import {
   ChevronRight,
-  Fan,
   Radio,
   PlusCircle,
   Check,
@@ -164,40 +163,6 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             </div>
           )}
 
-          {/* Mesin Air Kebun */}
-          <button
-            onClick={() => onOpenDeviceModal(undefined, true, false)}
-            className="w-full bg-white dark:bg-[#1e2220] rounded-2xl p-3 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs flex items-center justify-between hover:border-[#1b5e20] transition-colors text-left cursor-pointer group"
-          >
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-[#f2f4f2] dark:bg-[#252a27] text-[#41493e] dark:text-[#c4e9c2] flex items-center justify-center shrink-0">
-                <Fan className="w-5 h-5 animate-[spin_10s_linear_infinite]" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="text-[13.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
-                    Mesin Air Kebun
-                  </span>
-                  <span className={`px-2 py-0.5 rounded-full text-[9.5px] font-bold ${connectionOk ? 'bg-[#c7ecc5] text-[#022109]' : 'bg-[#ffdad6] text-[#b71c1c]'}`}>
-                    {connectionOk ? 'Siap Pakai' : 'Belum Terhubung'}
-                  </span>
-                </div>
-                <div className="text-[11px] text-[#5a6167] dark:text-[#9aa399] mt-0.5">
-                  {connectionOk ? 'Siap Mengalirkan Air' : 'Belum ada alat yang kirim data'}
-                </div>
-                <div className="flex items-center gap-1 text-[10px] text-[#1b5e20] dark:text-[#81c784] font-semibold mt-1">
-                  <Globe className="w-3 h-3" />
-                  <span className="truncate max-w-[200px]">
-                    {settings.pumpApiEndpoint ? settings.pumpApiEndpoint.replace('https://', '') : 'Klik untuk isi API Pompa'}
-                  </span>
-                </div>
-              </div>
-            </div>
-            <div className="flex items-center gap-1 text-[#5a6167] group-hover:text-[#1b5e20]">
-              <span className="text-[10px] font-bold hidden sm:inline">Atur API</span>
-              <ChevronRight className="w-4 h-4" />
-            </div>
-          </button>
           {/* Tombol tambah alat di bawah daftar */}
           <button
             type="button"
