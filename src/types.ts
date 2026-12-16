@@ -18,6 +18,9 @@ export interface PetakData {
   lastSeenAt?: string | null;
   pumpState?: 'on' | 'off' | null;
   watering?: boolean;
+  // Berbagi: 'member' = petak milik akun lain yang dibagikan ke user ini.
+  role?: 'owner' | 'member';
+  ownerEmail?: string | null;
   apiToken?: string;
 }
 

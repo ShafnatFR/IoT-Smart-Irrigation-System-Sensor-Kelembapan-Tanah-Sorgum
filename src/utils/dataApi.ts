@@ -413,3 +413,55 @@ export async function fetchDeviceLogs(petakId: string, limit = 50): Promise<Devi
     return null;
   }
 }
+
+// --- Berbagi petak ke akun lain ---
+export interface PetakMember {
+  user_id: string;
+  email: string;
+  name: string | null;
+}
+export interface PetakMembers {
+  role: 'owner' | 'member';
+  me?: string;
+  owner?: { email: string; name: string | null };
+  members: PetakMember[];
+}
+
+const membersUrl = (petakId: string, userId?: string) =>
+  `/api/petaks/${encodeURIComponent(petakId)}/members${userId ? `/${encodeURIComponent(userId)}` : ''}`;
+
+/** Daftar akun yang boleh memakai petak. null = gagal. */
+export async function fetchPetakMembers(petakId: string): Promise<PetakMembers | null> {
+  try {
+    const res = await fetch(membersUrl(petakId), { credentials: 'include', signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return null;
+    const data = (await res.json()) as PetakMembers;
+    return Array.isArray(data?.members) ? data : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Beri akses ke akun lain lewat email (akun harus sudah pernah login). */
+export async function addPetakMember(petakId: string, email: string): Promise<{ ok: boolean; error?: string }> {
+  const { res, data, why } = await postJson(membersUrl(petakId), { email });
+  if (!res) return { ok: false, error: `Tidak terhubung ke server (${why}).` };
+  if (!res.ok) return { ok: false, error: readError(data) ?? `Server menolak (${res.status})` };
+  return { ok: true };
+}
+
+/** Cabut akses anggota (pemilik), atau keluar dari petak bersama (anggota, userId = diri sendiri). */
+export async function removePetakMember(petakId: string, userId: string): Promise<{ ok: boolean; error?: string }> {
+  try {
+    const res = await fetch(membersUrl(petakId, userId), {
+      method: 'DELETE',
+      credentials: 'include',
+      signal: AbortSignal.timeout(8000),
+    });
+    const data: unknown = await res.json().catch(() => null);
+    if (!res.ok) return { ok: false, error: readError(data) ?? `Server menolak (${res.status})` };
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Tidak terhubung ke server.' };
+  }
+}

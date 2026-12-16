@@ -4,7 +4,8 @@ import { PetakData } from '../types';
 import { DeviceLogPanel } from './DeviceLogPanel';
 import { DeviceScanOverlay } from './DeviceScanOverlay';
 import { isPetakTerhubung, hasAlatIoT } from '../utils/petaks';
-import { bindPetakToken, patchPetak } from '../utils/dataApi';
+import { bindPetakToken, isServerPetakId, patchPetak } from '../utils/dataApi';
+import { PetakShareSection } from './PetakShareSection';
 
 interface DeviceDetailModalProps {
   isOpen: boolean;
@@ -18,6 +19,8 @@ interface DeviceDetailModalProps {
   pumpApiEndpoint?: string;
   pumpApiToken?: string;
   onDeviceAdded?: () => void;
+  /** Daftar akses petak berubah (mis. keluar dari petak bersama) -> muat ulang petak. */
+  onAccessChanged?: () => void;
 }
 
 export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
@@ -25,6 +28,7 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
   onClose,
   petak,
   onDeviceAdded,
+  onAccessChanged,
 }) => {
   const [tokenInput, setTokenInput] = useState('');
   const [nameInput, setNameInput] = useState('');
@@ -127,6 +131,7 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
               <div className="flex gap-2">
                 <input
                   id="rename-petak"
+                  readOnly={petak.role === 'member'}
                   value={nameInput}
                   onChange={(e) => {
                     setNameInput(e.target.value);
@@ -136,14 +141,14 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
                   placeholder="Nama lahan"
                   className="flex-1 min-w-0 bg-white dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] rounded-lg px-2.5 py-2 text-xs text-[#1a1c1e] dark:text-[#eff1ef] focus:outline-none focus:border-[#1b5e20]"
                 />
-                <button
+                {petak.role !== 'member' && <button
                   type="button"
                   onClick={() => void handleRename()}
                   disabled={savingName || !nameInput.trim() || nameInput.trim() === petak.name}
                   className="px-3 h-9 rounded-lg bg-[#1b5e20] text-white font-bold hover:bg-[#102f15] transition-colors disabled:opacity-50 cursor-pointer"
                 >
                   {savingName ? 'Menyimpan...' : 'Ganti Nama'}
-                </button>
+                </button>}
               </div>
               {nameError && (
                 <p className="text-[11px] font-semibold text-[#b71c1c] dark:text-red-400 leading-snug">{nameError}</p>
@@ -176,6 +181,11 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
               </>
             )}
           </div>
+
+          {/* Berbagi akses ke akun lain (hanya lahan asli di server) */}
+          {isServerPetakId(petak.id) && (
+            <PetakShareSection petakId={petak.id} onChanged={onAccessChanged} />
+          )}
 
           {adaAlat ? (
             <DeviceLogPanel petakId={petak.id} />

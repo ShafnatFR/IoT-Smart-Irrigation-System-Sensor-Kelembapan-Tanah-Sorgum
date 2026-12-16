@@ -715,6 +715,7 @@ export default function App() {
             reloadPetaks();
           }}
           onDeviceAdded={reloadPetaks}
+          onAccessChanged={reloadPetaks}
         />
 
         <WhatsAppPreviewModal

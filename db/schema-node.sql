@@ -107,3 +107,13 @@ CREATE TABLE IF NOT EXISTS device_logs (
   created_at  timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS device_logs_petak_time_idx ON device_logs(petak_id, created_at DESC);
+
+-- Berbagi petak: akun lain (anggota) boleh melihat & menyiram; pengaturan/token tetap milik pemilik.
+CREATE TABLE IF NOT EXISTS petak_members (
+  petak_id    uuid NOT NULL REFERENCES petaks(id) ON DELETE CASCADE,
+  user_id     uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  added_by    uuid REFERENCES users(id) ON DELETE SET NULL,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (petak_id, user_id)
+);
+CREATE INDEX IF NOT EXISTS petak_members_user_idx ON petak_members(user_id);

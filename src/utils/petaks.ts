@@ -15,6 +15,8 @@ type ApiPetak = {
   online?: boolean;
   pump_state?: 'on' | 'off' | null;
   watering?: boolean;
+  role?: 'owner' | 'member';
+  owner_email?: string | null;
 };
 
 /** "12 dtk lalu" / "5 menit lalu" — untuk status alat yang berubah tiap detik. */
@@ -58,6 +60,8 @@ const mapApiPetak = (p: ApiPetak, index: number): PetakData => ({
   lastSeenAt: p.last_seen_at,
   pumpState: p.pump_state === 'on' || p.pump_state === 'off' ? p.pump_state : null,
   watering: Boolean(p.watering),
+  role: p.role === 'member' ? 'member' : 'owner',
+  ownerEmail: p.owner_email ?? null,
 });
 
 /** Petak sudah punya device_uid (alat terpasang) — belum tentu sudah mengirim data. */

@@ -499,7 +499,30 @@ app.get(
   })
 );
 
-// --- Petak milik user ---
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// --- Akses petak: pemilik ATAU anggota yang dibagikan (petak_members) ---
+// accessSql('p', 2) -> kondisi SQL "user $2 boleh memakai petak p".
+const accessSql = (alias, n) =>
+  `(${alias}.user_id = $${n} OR EXISTS (SELECT 1 FROM petak_members m WHERE m.petak_id = ${alias}.id AND m.user_id = $${n}))`;
+// Pastikan user boleh memakai petak ini; kembalikan peran ('owner' / 'member').
+const requirePetakAccess = async (petakId, userId) => {
+  if (!UUID_RE.test(petakId)) throw new HttpError(404, 'Petak tidak ditemukan.');
+  const { rows } = await db(
+    `SELECT CASE WHEN p.user_id = $2 THEN 'owner' ELSE 'member' END AS role
+       FROM petaks p WHERE p.id = $1 AND ${accessSql('p', 2)}`,
+    [petakId, userId]
+  );
+  if (!rows[0]) throw new HttpError(404, 'Petak tidak ditemukan.');
+  return rows[0].role;
+};
+const requirePetakOwner = async (petakId, userId) => {
+  if ((await requirePetakAccess(petakId, userId)) !== 'owner') {
+    throw new HttpError(403, 'Hanya pemilik petak yang boleh melakukan ini.');
+  }
+};
+
+// --- Petak milik user + yang dibagikan ke user ---
 app.get(
   '/api/petaks',
   requireAuth,
@@ -510,8 +533,11 @@ app.get(
               ${isOnlineSql.replaceAll('last_seen_at', 'p.last_seen_at')} AS online,
               EXISTS (SELECT 1 FROM watering_events e WHERE e.petak_id = p.id AND e.status = 'running') AS watering,
               (SELECT moisture FROM readings r WHERE r.petak_id = p.id
-                ORDER BY r.recorded_at DESC LIMIT 1) AS latest_moisture
-         FROM petaks p WHERE p.user_id = $1 ORDER BY p.created_at`,
+                ORDER BY r.recorded_at DESC LIMIT 1) AS latest_moisture,
+              CASE WHEN p.user_id = $1 THEN 'owner' ELSE 'member' END AS role,
+              CASE WHEN p.user_id = $1 THEN NULL ELSE (SELECT email FROM users WHERE id = p.user_id) END AS owner_email,
+              (SELECT count(*) FROM petak_members m WHERE m.petak_id = p.id)::int AS member_count
+         FROM petaks p WHERE ${accessSql('p', 1)} ORDER BY p.created_at`,
       [req.user.id]
     );
     res.json({ petaks: rows });
@@ -578,7 +604,10 @@ app.patch(
       }
       throw err;
     }
-    if (!rows[0]) throw new HttpError(404, 'Petak tidak ditemukan.');
+    if (!rows[0]) {
+      await requirePetakOwner(req.params.id, req.user.id); // 404 / 403 yang tepat
+      throw new HttpError(404, 'Petak tidak ditemukan.');
+    }
     res.json({ petak: rows[0] });
   })
 );
@@ -656,7 +685,6 @@ app.post(
 );
 
 // --- Perintah pompa dari sesi user (M2) ---
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 app.post(
   '/api/petaks/:id/water',
   requireAuth,
@@ -664,9 +692,7 @@ app.post(
     const { action, duration_min, durationMinutes } = req.body || {};
     if (!['start', 'stop'].includes(action)) throw new HttpError(400, 'action harus "start" atau "stop".');
     const petakId = req.params.id;
-    if (!UUID_RE.test(petakId)) throw new HttpError(404, 'Petak tidak ditemukan.');
-    const { rows } = await db('SELECT id FROM petaks WHERE id = $1 AND user_id = $2', [petakId, req.user.id]);
-    if (!rows[0]) throw new HttpError(404, 'Petak tidak ditemukan.');
+    await requirePetakAccess(petakId, req.user.id);
 
     let durationMin = null;
     if (action === 'start') {
@@ -786,9 +812,7 @@ app.get(
   requireAuth,
   asyncRoute(async (req, res) => {
     const petakId = req.params.id;
-    if (!UUID_RE.test(petakId)) throw new HttpError(404, 'Petak tidak ditemukan.');
-    const { rows: own } = await db('SELECT id FROM petaks WHERE id = $1 AND user_id = $2', [petakId, req.user.id]);
-    if (!own[0]) throw new HttpError(404, 'Petak tidak ditemukan.');
+    await requirePetakAccess(petakId, req.user.id);
     // Sapuan hanya kalau lock bebas: baca status tidak boleh antre di belakang perintah pompa.
     await withPetakLock(petakId, (q) => sweepPetak(petakId, q), { tryOnly: true });
     const { rows } = await db(`SELECT last_seen_at, pump_state, ${isOnlineSql} AS online FROM petaks WHERE id = $1`, [petakId]);
@@ -1104,10 +1128,9 @@ app.get(
   requireAuth,
   asyncRoute(async (req, res) => {
     const petakId = req.params.id;
-    if (!UUID_RE.test(petakId)) throw new HttpError(404, 'Petak tidak ditemukan.');
     const limit = numInRange(req.query.limit || 100, 'limit', 1, 500, { required: true, integer: true });
-    const { rows: own } = await db('SELECT id, pump_state, last_seen_at FROM petaks WHERE id = $1 AND user_id = $2', [petakId, req.user.id]);
-    if (!own[0]) throw new HttpError(404, 'Petak tidak ditemukan.');
+    await requirePetakAccess(petakId, req.user.id);
+    const { rows: own } = await db('SELECT id, pump_state, last_seen_at FROM petaks WHERE id = $1', [petakId]);
     const { rows } = await db(
       `SELECT id, source, level, event, message, data, created_at FROM device_logs
         WHERE petak_id = $1 ORDER BY created_at DESC, id DESC LIMIT $2`,
@@ -1126,7 +1149,7 @@ app.get(
     const { rows } = await db(
       `SELECT r.recorded_at AS t, r.recorded_at, r.moisture, r.temperature, r.humidity
          FROM readings r JOIN petaks p ON p.id = r.petak_id
-        WHERE r.petak_id = $1 AND p.user_id = $2
+        WHERE r.petak_id = $1 AND ${accessSql('p', 2)}
           AND r.recorded_at >= now() - $3::interval
         ORDER BY r.recorded_at ASC LIMIT $4`,
       [req.params.id, req.user.id, `${hours} hours`, limit]
@@ -1152,6 +1175,64 @@ app.post(
   })
 );
 
+// --- Berbagi petak ke akun lain (pemilik yang mengatur) ---
+app.get(
+  '/api/petaks/:id/members',
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const role = await requirePetakAccess(req.params.id, req.user.id);
+    const { rows } = await db(
+      `SELECT u.id AS user_id, u.email, u.name, m.created_at
+         FROM petak_members m JOIN users u ON u.id = m.user_id
+        WHERE m.petak_id = $1 ORDER BY m.created_at`,
+      [req.params.id]
+    );
+    const { rows: owner } = await db(
+      `SELECT u.email, u.name FROM petaks p JOIN users u ON u.id = p.user_id WHERE p.id = $1`,
+      [req.params.id]
+    );
+    res.json({ role, me: req.user.id, owner: owner[0], members: rows });
+  })
+);
+
+app.post(
+  '/api/petaks/:id/members',
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    await requirePetakOwner(req.params.id, req.user.id);
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!email || !email.includes('@')) throw new HttpError(400, 'Email tidak valid.');
+    const { rows: users } = await db('SELECT id, email, name FROM users WHERE lower(email) = $1', [email]);
+    if (!users[0]) {
+      throw new HttpError(404, 'Akun dengan email itu belum ada. Minta dia masuk dengan Google di web ini sekali dulu.');
+    }
+    if (users[0].id === req.user.id) throw new HttpError(400, 'Itu akun Anda sendiri (pemilik).');
+    const { rows } = await db(
+      `INSERT INTO petak_members (petak_id, user_id, added_by) VALUES ($1, $2, $3)
+       ON CONFLICT (petak_id, user_id) DO NOTHING RETURNING created_at`,
+      [req.params.id, users[0].id, req.user.id]
+    );
+    if (!rows[0]) throw new HttpError(409, 'Akun itu sudah punya akses ke petak ini.');
+    res.status(201).json({ member: { user_id: users[0].id, email: users[0].email, name: users[0].name, created_at: rows[0].created_at } });
+  })
+);
+
+// Pemilik mencabut anggota, atau anggota keluar sendiri.
+app.delete(
+  '/api/petaks/:id/members/:userId',
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const role = await requirePetakAccess(req.params.id, req.user.id);
+    if (role !== 'owner' && req.params.userId !== req.user.id) {
+      throw new HttpError(403, 'Hanya pemilik petak yang boleh mencabut akses orang lain.');
+    }
+    if (!UUID_RE.test(req.params.userId)) throw new HttpError(404, 'Anggota tidak ditemukan.');
+    const { rowCount } = await db('DELETE FROM petak_members WHERE petak_id = $1 AND user_id = $2', [req.params.id, req.params.userId]);
+    if (!rowCount) throw new HttpError(404, 'Anggota tidak ditemukan.');
+    res.json({ ok: true });
+  })
+);
+
 // --- Riwayat penyiraman ---
 app.post(
   '/api/watering-events',
@@ -1165,7 +1246,7 @@ app.post(
     const { rows } = await db(
       `INSERT INTO watering_events (petak_id, trigger, status, duration_min, water_liters, finished_at)
        SELECT p.id, $2, $3, $4, $5, CASE WHEN $3 = 'running' THEN NULL ELSE now() END
-         FROM petaks p WHERE p.id = $1 AND p.user_id = $6
+         FROM petaks p WHERE p.id = $1 AND ${accessSql('p', 6)}
        RETURNING id`,
       [petakId, trigger, status, durationMinutes, waterLiters, req.user.id]
     );
@@ -1183,7 +1264,7 @@ app.get(
       `SELECT e.id, e.petak_id, p.name AS petak_name, e.trigger, e.status,
               e.duration_min, e.water_liters, e.started_at, e.finished_at
          FROM watering_events e JOIN petaks p ON p.id = e.petak_id
-        WHERE p.user_id = $1
+        WHERE ${accessSql('p', 1)}
         ORDER BY e.started_at DESC LIMIT $2`,
       [req.user.id, limit]
     );
@@ -1327,6 +1408,13 @@ const ensurePumpSchema = async () => {
                        AND (d.created_at, d.id) > (c.created_at, c.id))`,
     `CREATE UNIQUE INDEX IF NOT EXISTS watering_commands_one_inflight_uq
        ON watering_commands(petak_id) WHERE status IN ('pending', 'sent')`,
+    `CREATE TABLE IF NOT EXISTS petak_members (
+       petak_id uuid NOT NULL REFERENCES petaks(id) ON DELETE CASCADE,
+       user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+       added_by uuid REFERENCES users(id) ON DELETE SET NULL,
+       created_at timestamptz NOT NULL DEFAULT now(),
+       PRIMARY KEY (petak_id, user_id))`,
+    `CREATE INDEX IF NOT EXISTS petak_members_user_idx ON petak_members(user_id)`,
   ];
   for (const sql of steps) {
     try {
