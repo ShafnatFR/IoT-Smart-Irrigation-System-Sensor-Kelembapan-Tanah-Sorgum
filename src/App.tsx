@@ -617,6 +617,7 @@ export default function App() {
                     setCurrentTab('siram');
                   }}
                   onOpenDeviceModal={handleOpenDeviceModal}
+                  onDeviceAdded={reloadPetaks}
                   onViewAllLogs={() => {
                     setCurrentTab('riwayat');
                     setShowAllLogs(true);

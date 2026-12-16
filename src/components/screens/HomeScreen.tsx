@@ -19,6 +19,8 @@ import {
   type WeatherIcon,
 } from '../../utils/weather';
 import { LocationBar } from '../LocationBar';
+import { PlusCircle } from 'lucide-react';
+import { AddDeviceForm } from '../AddDeviceForm';
 import { PetakData, WaterLogEntry } from '../../types';
 import { fetchPetakMoisture, isServerPetakId } from '../../utils/dataApi';
 
@@ -29,6 +31,7 @@ interface HomeScreenProps {
   onSelectPetakToWater: (petakId: string) => void;
   onOpenDeviceModal: (petak?: PetakData, isPump?: boolean) => void;
   onViewAllLogs: () => void;
+  onDeviceAdded: () => void;
 }
 
 const FALLBACK_HOURLY: HourlyForecast[] = [
@@ -48,8 +51,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onQuickWater,
   onSelectPetakToWater,
   onViewAllLogs,
+  onDeviceAdded,
 }) => {
   const [selectedHour, setSelectedHour] = useState<number>(0);
+  const [addLahanOpen, setAddLahanOpen] = useState(false);
 
   const [weather, setWeather] = useState<WeatherNow | null>(null);
   const [location, setLocation] = useState<FarmLocation>(() => loadLocation());
@@ -234,11 +239,28 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             Pantau kelembapan tiap petak secara live
           </p>
         </div>
-        <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#c7ecc5] dark:bg-[#1b4322] text-[#022109] dark:text-[#91d78a] text-[11px] font-semibold">
-          <span className="w-2 h-2 rounded-full bg-[#1b5e20] dark:bg-[#81c784] animate-pulse" />
-          <span>{petaks.length} Petak Terpantau</span>
+        <div className="flex items-center gap-2">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#c7ecc5] dark:bg-[#1b4322] text-[#022109] dark:text-[#91d78a] text-[11px] font-semibold">
+            <span className="w-2 h-2 rounded-full bg-[#1b5e20] dark:bg-[#81c784] animate-pulse" />
+            <span>{petaks.length} Petak Terpantau</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setAddLahanOpen((v) => !v)}
+            aria-expanded={addLahanOpen}
+            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#1b5e20] hover:bg-[#102f15] text-white text-[11px] font-bold transition-colors cursor-pointer shrink-0"
+          >
+            <PlusCircle className="w-3.5 h-3.5" />
+            <span>{addLahanOpen ? 'Tutup' : 'Tambah Lahan'}</span>
+          </button>
         </div>
       </div>
+
+      {addLahanOpen && (
+        <div className="max-w-md mx-auto">
+          <AddDeviceForm onDeviceAdded={onDeviceAdded} />
+        </div>
+      )}
 
       {/* Zone Cards */}
       <div className="space-y-3.5 md:space-y-0 md:grid md:grid-cols-[repeat(auto-fit,minmax(270px,1fr))] md:gap-4 md:items-stretch items-stretch">
@@ -246,7 +268,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           <div className="rounded-2xl border border-dashed border-[#c8d6c8] dark:border-[#33503a] bg-white dark:bg-[#1a231c] px-5 py-8 text-center md:col-span-full">
             <p className="text-[13.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">Belum ada alat terdaftar</p>
             <p className="text-[12px] text-[#5a6167] dark:text-[#9aa399] mt-1 leading-snug">
-              Tambahkan alat IoT di menu Pengaturan supaya petak dan kelembapan tanahnya muncul di sini.
+              Tekan Tambah Lahan di atas (atau Tambah Alat di menu Pengaturan) supaya petak dan kelembapan tanahnya muncul di sini.
             </p>
           </div>
         )}
