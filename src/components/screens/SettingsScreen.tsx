@@ -123,7 +123,7 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           {petaks.length === 0 && (
             <div className="md:col-span-2 rounded-2xl border border-dashed border-[#c8d6c8] dark:border-[#33503a] bg-white dark:bg-[#1a231c] px-4 py-5 text-center">
               <p className="text-[12px] text-[#5a6167] dark:text-[#9aa399]">
-                Belum ada alat. Tekan Tambah Alat untuk mendaftarkan UID perangkat.
+                Belum ada lahan. Tekan Tambah Lahan untuk mendaftarkan nama lahan.
               </p>
             </div>
           )}
@@ -135,11 +135,11 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             className="md:col-span-2 w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl border-2 border-dashed border-[#1b5e20] dark:border-[#81c784] text-[#1b5e20] dark:text-[#81c784] hover:bg-[#e8f5e9]/70 dark:hover:bg-[#1b3d22]/30 font-bold text-[12px] transition-all cursor-pointer"
           >
             <PlusCircle className="w-4 h-4" />
-            <span>Tambah Alat</span>
+            <span>Tambah Lahan</span>
           </button>
 
-          {/* Halaman Pengaturan: daftar alat IoT lengkap dengan UID + token (halaman lain cukup nama lahan) */}
-          {addOpen && <AddDeviceForm mode="device" onDeviceAdded={onDeviceAdded} />}
+           {/* User hanya mendaftarkan lahan (nama); alat IoT + token diterbitkan admin di Panel Admin */}
+           {addOpen && <AddDeviceForm onDeviceAdded={onDeviceAdded} />}
 
         </div>
       </div>

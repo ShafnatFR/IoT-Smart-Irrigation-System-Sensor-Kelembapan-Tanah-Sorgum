@@ -232,25 +232,22 @@ export async function rotateDeviceToken(
 }
 
 /**
- * Daftarkan alat/petak baru milik user yang login (POST /api/petaks).
- * Token alat hanya dikirim sekali oleh server.
+ * Daftarkan lahan (petak) baru milik user yang login (POST /api/petaks).
+ * Alat IoT (device_uid + token) hanya bisa diterbitkan admin lewat /api/admin/devices.
  */
 export async function createPetak(input: {
   name: string;
   variety?: string | null;
-  /** Kosong = daftar lahan saja tanpa alat IoT (device_uid NULL di server). */
-  deviceUid?: string;
 }): Promise<{
   ok: boolean;
   error?: string;
-  deviceToken?: string;
   petak?: { id: string; name: string; device_uid: string | null };
 }> {
   const { res, data } = await postJson('/api/petaks', input);
   if (!res) return { ok: false, error: 'Tidak bisa menghubungi server.' };
   if (!res.ok) return { ok: false, error: readError(data) ?? `Server menolak (${res.status})` };
   const body = data as { petak?: { id: string; name: string; device_uid: string | null } } | null;
-  return { ok: true, petak: body?.petak, deviceToken: readString(data, 'deviceToken') };
+  return { ok: true, petak: body?.petak };
 }
 
 /** Satu baris events penyiraman dari server (GET /api/watering-events). */

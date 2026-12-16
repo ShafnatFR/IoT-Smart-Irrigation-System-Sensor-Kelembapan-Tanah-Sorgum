@@ -522,32 +522,26 @@ app.post(
   '/api/petaks',
   requireAuth,
   asyncRoute(async (req, res) => {
-    const { name, variety = null, deviceUid } = req.body || {};
+    const { name, variety = null } = req.body || {};
     if (!name || typeof name !== 'string' || !name.trim()) throw new HttpError(400, 'Nama petak wajib diisi.');
-    // Lahan boleh didaftarkan tanpa alat IoT dulu: deviceUid kosong -> device_uid NULL.
-    if (deviceUid !== undefined && deviceUid !== null && (typeof deviceUid !== 'string' || !deviceUid.trim())) {
-      throw new HttpError(400, 'deviceUid alat harus berupa teks.');
-    }
-    const uid = typeof deviceUid === 'string' && deviceUid.trim() ? deviceUid.trim() : null;
 
-    // Token alat hanya dikirim sekali ke perangkat keras; yang disimpan hash-nya.
-    const deviceToken = uid ? crypto.randomBytes(24).toString('base64url') : null;
+    // Alat IoT (device_uid + token) hanya diterbitkan admin lewat POST /api/admin/devices.
     let created;
     try {
       created = await db(
-        `INSERT INTO petaks (user_id, name, variety, device_uid, device_token_hash)
-         VALUES ($1, $2, $3, $4, $5)
+        `INSERT INTO petaks (user_id, name, variety)
+         VALUES ($1, $2, $3)
          RETURNING id, name, variety, device_uid, dry_threshold, auto_water`,
-        [req.user.id, name.trim(), variety, uid, deviceToken ? sha256(deviceToken) : null]
+        [req.user.id, name.trim(), variety]
       );
     } catch (err) {
-      // 23505 = unique violation (nama petak / device_uid sudah dipakai).
+      // 23505 = unique violation (nama petak sudah dipakai).
       if (err instanceof HttpError && err.code === '23505') {
-        throw new HttpError(409, 'Nama petak atau device UID sudah dipakai.');
+        throw new HttpError(409, 'Nama petak itu sudah dipakai.');
       }
       throw err;
     }
-    res.status(201).json({ petak: created.rows[0], deviceToken });
+    res.status(201).json({ petak: created.rows[0] });
   })
 );
 
