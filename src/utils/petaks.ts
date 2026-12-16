@@ -1,4 +1,5 @@
 import { PetakData } from '../types';
+import { isServerPetakId } from './dataApi';
 
 type ApiPetak = {
   id: string;
@@ -58,6 +59,10 @@ const mapApiPetak = (p: ApiPetak, index: number): PetakData => ({
   pumpState: p.pump_state === 'on' || p.pump_state === 'off' ? p.pump_state : null,
   watering: Boolean(p.watering),
 });
+
+/** Petak punya alat IoT yang pernah terhubung; lahan tanpa IoT tampil abu-abu. */
+export const isPetakTerhubung = (p: PetakData): boolean =>
+  !isServerPetakId(p.id) || (p.sensorId !== '-' && p.lastWatered !== 'Belum pernah terhubung');
 
 /**
  * Alat IoT milik user yang sedang login. `null` = tidak ada backend/ belum login,

@@ -524,22 +524,26 @@ app.post(
   asyncRoute(async (req, res) => {
     const { name, variety = null, deviceUid } = req.body || {};
     if (!name || typeof name !== 'string' || !name.trim()) throw new HttpError(400, 'Nama petak wajib diisi.');
-    if (!deviceUid || typeof deviceUid !== 'string') throw new HttpError(400, 'deviceUid alat wajib diisi.');
+    // Lahan boleh didaftarkan tanpa alat IoT dulu: deviceUid kosong -> device_uid NULL.
+    if (deviceUid !== undefined && deviceUid !== null && (typeof deviceUid !== 'string' || !deviceUid.trim())) {
+      throw new HttpError(400, 'deviceUid alat harus berupa teks.');
+    }
+    const uid = typeof deviceUid === 'string' && deviceUid.trim() ? deviceUid.trim() : null;
 
     // Token alat hanya dikirim sekali ke perangkat keras; yang disimpan hash-nya.
-    const deviceToken = crypto.randomBytes(24).toString('base64url');
+    const deviceToken = uid ? crypto.randomBytes(24).toString('base64url') : null;
     let created;
     try {
       created = await db(
         `INSERT INTO petaks (user_id, name, variety, device_uid, device_token_hash)
          VALUES ($1, $2, $3, $4, $5)
          RETURNING id, name, variety, device_uid, dry_threshold, auto_water`,
-        [req.user.id, name.trim(), variety, deviceUid.trim(), sha256(deviceToken)]
+        [req.user.id, name.trim(), variety, uid, deviceToken ? sha256(deviceToken) : null]
       );
     } catch (err) {
       // 23505 = unique violation (nama petak / device_uid sudah dipakai).
       if (err instanceof HttpError && err.code === '23505') {
-        throw new HttpError(409, 'Nama petak itu sudah dipakai.');
+        throw new HttpError(409, 'Nama petak atau device UID sudah dipakai.');
       }
       throw err;
     }

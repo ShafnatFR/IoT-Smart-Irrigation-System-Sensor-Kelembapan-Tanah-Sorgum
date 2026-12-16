@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS petaks (
   user_id           uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   name              text NOT NULL,
   variety           text,
-  device_uid        text NOT NULL UNIQUE,
+  device_uid        text UNIQUE,
   device_token_hash text,
   dry_threshold     int  NOT NULL DEFAULT 30 CHECK (dry_threshold BETWEEN 0 AND 100),
   auto_water        boolean NOT NULL DEFAULT false,

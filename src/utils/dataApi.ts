@@ -238,7 +238,8 @@ export async function rotateDeviceToken(
 export async function createPetak(input: {
   name: string;
   variety?: string | null;
-  deviceUid: string;
+  /** Kosong = daftar lahan saja tanpa alat IoT (device_uid NULL di server). */
+  deviceUid?: string;
 }): Promise<{
   ok: boolean;
   error?: string;

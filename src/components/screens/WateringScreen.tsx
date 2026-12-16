@@ -6,8 +6,11 @@ import {
   Plus,
   Play,
   Check,
+  PlusCircle,
 } from 'lucide-react';
 import { PetakData } from '../../types';
+import { isPetakTerhubung } from '../../utils/petaks';
+import { AddDeviceForm } from '../AddDeviceForm';
 
 interface WateringScreenProps {
   petaks: PetakData[];
@@ -15,6 +18,7 @@ interface WateringScreenProps {
   onSelectPetakId: (id: string) => void;
   onToggleAutoWatering: (id: string) => void;
   onStartWatering: (petak: PetakData, durationMinutes: number) => void;
+  onDeviceAdded: () => void;
 }
 
 export const WateringScreen: React.FC<WateringScreenProps> = ({
@@ -23,13 +27,16 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
   onSelectPetakId,
   onToggleAutoWatering,
   onStartWatering,
+  onDeviceAdded,
 }) => {
   const currentPetak = petaks.find((p) => p.id === selectedPetakId) || petaks[1] || petaks[0];
   const [durationMinutes, setDurationMinutes] = useState<number>(15);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [addLahanOpen, setAddLahanOpen] = useState(false);
 
-  const hasDryPetak = petaks.some((p) => p.moisture < 30);
-  const isCurrentDry = currentPetak.moisture < 30;
+  const terhubung = isPetakTerhubung(currentPetak);
+  const hasDryPetak = petaks.some((p) => isPetakTerhubung(p) && p.moisture < 30);
+  const isCurrentDry = terhubung && currentPetak.moisture < 30;
   const handleDecreaseDuration = () => {
     setDurationMinutes((prev) => Math.max(5, prev - 5));
   };
@@ -82,32 +89,48 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
               aria-expanded={isDropdownOpen}
               aria-label="Pilih petak kebun yang ingin dikontrol"
               className={`w-full bg-white dark:bg-[#1e2220] rounded-2xl p-3.5 border transition-all text-left flex items-center justify-between shadow-xs ${
-                isCurrentDry
-                  ? 'border-[#ff8a80] dark:border-[#b71c1c] ring-1 ring-[#ff8a80]/30'
-                  : 'border-[#e0e0e0] dark:border-[#2c332e]'
+                !terhubung
+                  ? 'border-[#c8d0cc] dark:border-[#3a423d] bg-[#f2f4f2] dark:bg-[#202422]'
+                  : isCurrentDry
+                    ? 'border-[#ff8a80] dark:border-[#b71c1c] ring-1 ring-[#ff8a80]/30'
+                    : 'border-[#e0e0e0] dark:border-[#2c332e]'
               }`}
             >
               <div className="flex items-center gap-3">
                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                  isCurrentDry ? 'bg-[#ffdad6] text-[#b71c1c]' : 'bg-[#e8f5e9] text-[#1b5e20]'
+                  !terhubung
+                    ? 'bg-[#e4e8e6] dark:bg-[#2c332e] text-[#8a939b]'
+                    : isCurrentDry
+                      ? 'bg-[#ffdad6] text-[#b71c1c]'
+                      : 'bg-[#e8f5e9] text-[#1b5e20]'
                 }`}>
                   <LayoutGrid className="w-5 h-5" />
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[15px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
+                    <span className={`text-[15px] font-bold ${terhubung ? 'text-[#1a1c1e] dark:text-[#eff1ef]' : 'text-[#6b7378] dark:text-[#9aa399]'}`}>
                       {currentPetak.name} ({currentPetak.variety})
                     </span>
-                    {isCurrentDry && (
+                    {!terhubung ? (
+                      <span className="px-2 py-0.5 rounded-full bg-[#e4e8e6] dark:bg-[#2c332e] text-[#6b7378] dark:text-[#9aa399] text-[10px] font-bold">
+                        BELUM TERHUBUNG
+                      </span>
+                    ) : isCurrentDry ? (
                       <span className="px-2 py-0.5 rounded-full bg-[#b71c1c] text-white text-[10px] font-bold">
                         BUTUH
                       </span>
-                    )}
+                    ) : null}
                   </div>
                   <p className={`text-[12px] font-medium mt-0.5 ${
-                    isCurrentDry ? 'text-[#b71c1c] dark:text-[#f87171]' : 'text-[#5a6167] dark:text-[#9aa399]'
+                    !terhubung
+                      ? 'text-[#8a939b] dark:text-[#7f8a84]'
+                      : isCurrentDry
+                        ? 'text-[#b71c1c] dark:text-[#f87171]'
+                        : 'text-[#5a6167] dark:text-[#9aa399]'
                   }`}>
-                    {currentPetak.moisture}% Kelembapan {isCurrentDry ? '(Tanah Kering)' : '(Tanah Cukup)'}
+                    {terhubung
+                      ? `${currentPetak.moisture}% Kelembapan ${isCurrentDry ? '(Tanah Kering)' : '(Tanah Cukup)'}`
+                      : 'Belum terhubung ke IoT (tanpa alat)'}
                   </p>
                 </div>
               </div>
@@ -117,7 +140,9 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
             {/* Dropdown Options */}
             {isDropdownOpen && (
               <div className="absolute top-full left-0 right-0 mt-2 bg-white dark:bg-[#1e2220] rounded-2xl border border-[#e0e0e0] dark:border-[#2c332e] shadow-xl z-20 overflow-hidden divide-y divide-[#f2f4f2] dark:divide-[#2c332e]">
-                {petaks.map((petak) => (
+                {petaks.map((petak) => {
+                  const optTerhubung = isPetakTerhubung(petak);
+                  return (
                   <button
                     key={petak.id}
                     onClick={() => {
@@ -125,18 +150,28 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
                       setIsDropdownOpen(false);
                     }}
                     className={`w-full p-3 text-left flex items-center justify-between hover:bg-[#f5f7f5] dark:hover:bg-[#252a27] transition-colors ${
-                      petak.id === currentPetak.id ? 'bg-[#f0fdf4] dark:bg-[#1b3d22]/50' : ''
+                      !optTerhubung
+                        ? 'bg-[#f2f4f2] dark:bg-[#202422]'
+                        : petak.id === currentPetak.id
+                          ? 'bg-[#f0fdf4] dark:bg-[#1b3d22]/50'
+                          : ''
                     }`}
                   >
                     <div>
-                      <div className="font-bold text-xs text-[#1a1c1e] dark:text-[#eff1ef]">
+                      <div className={`font-bold text-xs ${optTerhubung ? 'text-[#1a1c1e] dark:text-[#eff1ef]' : 'text-[#6b7378] dark:text-[#9aa399]'}`}>
                         {petak.name} ({petak.variety})
                       </div>
                       <div className="text-[11px] text-[#5a6167] dark:text-[#9aa399]">
-                        {petak.rows} • Kelembapan: {petak.moisture}%
+                        {optTerhubung
+                          ? `${petak.rows} • Kelembapan: ${petak.moisture}%`
+                          : 'Belum terhubung ke IoT'}
                       </div>
                     </div>
-                    {petak.moisture < 30 ? (
+                    {!optTerhubung ? (
+                      <span className="px-2 py-0.5 rounded-full bg-[#e4e8e6] dark:bg-[#2c332e] text-[#6b7378] dark:text-[#9aa399] text-[10px] font-bold">
+                        Tanpa IoT
+                      </span>
+                    ) : petak.moisture < 30 ? (
                       <span className="px-2 py-0.5 rounded-full bg-[#ffdad6] text-[#b71c1c] text-[10px] font-bold">
                         Butuh Air
                       </span>
@@ -146,7 +181,8 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
                       </span>
                     )}
                   </button>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -155,32 +191,45 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
           <div className="hidden md:block space-y-2.5">
             {petaks.map((petak) => {
               const isSelected = petak.id === currentPetak.id;
-              const isDry = petak.moisture < 30;
+              const petakTerhubung = isPetakTerhubung(petak);
+              const isDry = petakTerhubung && petak.moisture < 30;
               return (
                 <button
                   key={petak.id}
                   onClick={() => onSelectPetakId(petak.id)}
                   aria-pressed={isSelected}
                   className={`lift w-full text-left rounded-2xl p-3.5 border-2 transition-all cursor-pointer ${
-                    isSelected
-                      ? 'border-[#1b5e20] dark:border-[#81c784] bg-[#f0fdf4] dark:bg-[#1b3d22]/40 shadow-sm'
-                      : isDry
-                        ? 'border-[#ff8a80] dark:border-[#b71c1c] bg-white dark:bg-[#1e2220] hover:border-[#b71c1c]'
-                        : 'border-[#e0e0e0] dark:border-[#2c332e] bg-white dark:bg-[#1e2220] hover:border-[#a5d6a7]'
+                    !petakTerhubung
+                      ? isSelected
+                        ? 'border-[#9aa399] dark:border-[#6b7378] bg-[#f2f4f2] dark:bg-[#202422] shadow-sm'
+                        : 'border-[#e0e0e0] dark:border-[#2c332e] bg-[#f2f4f2] dark:bg-[#202422] hover:border-[#b8c0bc]'
+                      : isSelected
+                        ? 'border-[#1b5e20] dark:border-[#81c784] bg-[#f0fdf4] dark:bg-[#1b3d22]/40 shadow-sm'
+                        : isDry
+                          ? 'border-[#ff8a80] dark:border-[#b71c1c] bg-white dark:bg-[#1e2220] hover:border-[#b71c1c]'
+                          : 'border-[#e0e0e0] dark:border-[#2c332e] bg-white dark:bg-[#1e2220] hover:border-[#a5d6a7]'
                   }`}
                 >
                   <div className="flex items-center gap-3">
                     <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                      isDry ? 'bg-[#ffdad6] text-[#b71c1c]' : 'bg-[#e8f5e9] dark:bg-[#1b3d22] text-[#1b5e20] dark:text-[#81c784]'
+                      !petakTerhubung
+                        ? 'bg-[#e4e8e6] dark:bg-[#2c332e] text-[#8a939b]'
+                        : isDry
+                          ? 'bg-[#ffdad6] text-[#b71c1c]'
+                          : 'bg-[#e8f5e9] dark:bg-[#1b3d22] text-[#1b5e20] dark:text-[#81c784]'
                     }`}>
                       <LayoutGrid className="w-5 h-5" />
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-[14px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] truncate">
+                        <span className={`text-[14px] font-bold truncate ${petakTerhubung ? 'text-[#1a1c1e] dark:text-[#eff1ef]' : 'text-[#6b7378] dark:text-[#9aa399]'}`}>
                           {petak.name} ({petak.variety})
                         </span>
-                        {isDry ? (
+                        {!petakTerhubung ? (
+                          <span className="px-2 py-0.5 rounded-full bg-[#e4e8e6] dark:bg-[#2c332e] text-[#6b7378] dark:text-[#9aa399] text-[10px] font-bold shrink-0">
+                            BELUM TERHUBUNG
+                          </span>
+                        ) : isDry ? (
                           <span className="px-2 py-0.5 rounded-full bg-[#b71c1c] text-white text-[10px] font-bold shrink-0">
                             BUTUH AIR
                           </span>
@@ -193,16 +242,16 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
                       <div className="flex items-center gap-2 mt-1.5">
                         <div className="flex-1 bg-[#eef1ee] dark:bg-[#2c332e] rounded-full h-1.5 overflow-hidden">
                           <div
-                            className={`h-1.5 rounded-full transition-all duration-500 ${isDry ? 'bg-[#b71c1c]' : 'bg-[#1b5e20]'}`}
-                            style={{ width: `${Math.min(100, petak.moisture)}%` }}
+                            className={`h-1.5 rounded-full transition-all duration-500 ${!petakTerhubung ? 'bg-[#c8d0cc] dark:bg-[#3a423d]' : isDry ? 'bg-[#b71c1c]' : 'bg-[#1b5e20]'}`}
+                            style={{ width: `${petakTerhubung ? Math.min(100, petak.moisture) : 0}%` }}
                           />
                         </div>
-                        <span className={`text-[12px] font-extrabold shrink-0 ${isDry ? 'text-[#b71c1c]' : 'text-[#1b5e20] dark:text-[#81c784]'}`}>
-                          {petak.moisture}%
+                        <span className={`text-[12px] font-extrabold shrink-0 ${!petakTerhubung ? 'text-[#8a939b]' : isDry ? 'text-[#b71c1c]' : 'text-[#1b5e20] dark:text-[#81c784]'}`}>
+                          {petakTerhubung ? `${petak.moisture}%` : '\u2014'}
                         </span>
                       </div>
                       <p className="text-[11px] text-[#5a6167] dark:text-[#9aa399] mt-1">
-                        {petak.rows}
+                        {petakTerhubung ? petak.rows : 'Tanpa alat IoT — belum terkoneksi'}
                       </p>
                     </div>
                     {isSelected && (
@@ -302,16 +351,37 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
               </div>
             </div>
           </div>
+
+          {/* Tambah lahan langsung dari layar Siram (cukup nama; kartu abu-abu sampai IoT terhubung) */}
+          <button
+            type="button"
+            onClick={() => setAddLahanOpen((v) => !v)}
+            aria-expanded={addLahanOpen}
+            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-2xl border-2 border-dashed border-[#1b5e20] dark:border-[#81c784] text-[#1b5e20] dark:text-[#81c784] hover:bg-[#e8f5e9]/70 dark:hover:bg-[#1b3d22]/30 font-bold text-[12px] transition-all cursor-pointer"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>{addLahanOpen ? 'Tutup Form Lahan' : 'Tambah Lahan'}</span>
+          </button>
+          {addLahanOpen && <AddDeviceForm onDeviceAdded={onDeviceAdded} />}
         </div>
       </div>
 
       {/* Primary Action Button */}
       <button
         onClick={() => onStartWatering(currentPetak, durationMinutes)}
-        className="w-full h-14 md:h-16 rounded-xl bg-gradient-to-r from-[#1b5e20] to-[#2e7d32] hover:from-[#102f15] hover:to-[#1b5e20] active:scale-[0.99] text-white font-bold text-[15px] md:text-base flex items-center justify-center gap-2 shadow-md shadow-green-900/25 transition-all"
+        disabled={!terhubung}
+        className={`w-full h-14 md:h-16 rounded-xl font-bold text-[15px] md:text-base flex items-center justify-center gap-2 transition-all ${
+          terhubung
+            ? 'bg-gradient-to-r from-[#1b5e20] to-[#2e7d32] hover:from-[#102f15] hover:to-[#1b5e20] active:scale-[0.99] text-white shadow-md shadow-green-900/25'
+            : 'bg-[#c8d0cc] dark:bg-[#383e39] text-[#6b7378] dark:text-[#9aa399] cursor-not-allowed'
+        }`}
       >
-        <Play className="w-4 h-4 fill-white text-white" />
-        <span>Mulai Siram {currentPetak.name} ({durationMinutes} Menit)</span>
+        <Play className="w-4 h-4 fill-current" />
+        <span>
+          {terhubung
+            ? `Mulai Siram ${currentPetak.name} (${durationMinutes} Menit)`
+            : `IoT Belum Terpasang untuk ${currentPetak.name}`}
+        </span>
       </button>
 
     </div>

@@ -23,9 +23,12 @@ import { PlusCircle } from 'lucide-react';
 import { AddDeviceForm } from '../AddDeviceForm';
 import { PetakData, WaterLogEntry } from '../../types';
 import { fetchPetakMoisture, isServerPetakId } from '../../utils/dataApi';
+import { isPetakTerhubung } from '../../utils/petaks';
 
 interface HomeScreenProps {
   petaks: PetakData[];
+  /** Semua riwayat siram (untuk badge Sudah/Belum Disiram per petak). */
+  logs: WaterLogEntry[];
   recentLogs: WaterLogEntry[];
   onQuickWater: (petak: PetakData) => void;
   onSelectPetakToWater: (petakId: string) => void;
@@ -47,6 +50,7 @@ const FALLBACK_HOURLY: HourlyForecast[] = [
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
   petaks,
+  logs,
   recentLogs,
   onQuickWater,
   onSelectPetakToWater,
@@ -266,16 +270,67 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       <div className="space-y-3.5 md:space-y-0 md:grid md:grid-cols-[repeat(auto-fit,minmax(270px,1fr))] md:gap-4 md:items-stretch items-stretch">
         {petaks.length === 0 && (
           <div className="rounded-2xl border border-dashed border-[#c8d6c8] dark:border-[#33503a] bg-white dark:bg-[#1a231c] px-5 py-8 text-center md:col-span-full">
-            <p className="text-[13.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">Belum ada alat terdaftar</p>
+            <p className="text-[13.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">Belum ada lahan terdaftar</p>
             <p className="text-[12px] text-[#5a6167] dark:text-[#9aa399] mt-1 leading-snug">
-              Tekan Tambah Lahan di atas (atau Tambah Alat di menu Pengaturan) supaya petak dan kelembapan tanahnya muncul di sini.
+              Tekan Tambah Lahan di atas (cukup nama) atau daftarkan alat IoT di menu Pengaturan supaya petak dan kelembapan tanahnya muncul di sini.
             </p>
           </div>
         )}
         {petaks.map((petak) => {
           const moisture = getMoisture(petak.id, petak.moisture);
-          const isDry = moisture < 30;
+          const terhubung = isPetakTerhubung(petak);
+          const isDry = terhubung && moisture < 30;
           const usingReal = isUsingRealData(petak.id);
+          const lastLog = logs.find((l) => l.petakId === petak.id);
+          // Ada riwayat siram dalam 24 jam terakhir => Sudah Disiram (indikator urgensi).
+          const sudahDisiram = lastLog
+            ? !lastLog.at || Date.now() - new Date(lastLog.at).getTime() < 86400000
+            : false;
+          const siramBadge = (
+            <span
+              className={`text-[10px] font-bold px-1.5 py-0.5 rounded-full shrink-0 ${
+                sudahDisiram
+                  ? 'bg-[#e8f5e9] dark:bg-[#1b3d22] text-[#1b5e20] dark:text-[#81c784]'
+                  : 'bg-[#fff3e0] dark:bg-[#3a2c15] text-[#a15c00] dark:text-[#ffb74d]'
+              }`}
+            >
+              {sudahDisiram ? 'Sudah Disiram' : 'Belum Disiram'}
+            </span>
+          );
+
+          // Lahan belum terhubung ke IoT: kartu abu-abu, kelembapan belum terbaca.
+          if (!terhubung) {
+            return (
+              <div
+                key={petak.id}
+                className="lift h-full flex flex-col bg-[#f2f4f2] dark:bg-[#202422] rounded-2xl p-4 md:p-5 border border-dashed border-[#c8d0cc] dark:border-[#3a423d] shadow-xs space-y-3"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="text-[15px] font-bold text-[#6b7378] dark:text-[#9aa399] leading-snug">
+                      {petak.name}
+                    </h3>
+                    <p className="text-[12px] font-medium text-[#8a939b] dark:text-[#7f8a84]">
+                      Belum terhubung ke IoT
+                    </p>
+                  </div>
+                  <div className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#e4e8e6] dark:bg-[#2c332e] text-[#6b7378] dark:text-[#9aa399] text-[11px] font-semibold">
+                    <AlertCircle className="w-3.5 h-3.5" />
+                    <span>Tanpa Alat IoT</span>
+                  </div>
+                </div>
+                <div className="flex items-baseline gap-2 pt-1">
+                  <span className="text-[34px] font-extrabold text-[#9aa399] dark:text-[#858e89] tracking-tight leading-none">
+                    {'\u2014'}
+                  </span>
+                  {siramBadge}
+                </div>
+                <p className="text-[11.5px] text-[#8a939b] dark:text-[#7f8a84] leading-snug">
+                  Kelembapan belum bisa dibaca. Daftarkan alat IoT untuk lahan ini di menu Pengaturan.
+                </p>
+              </div>
+            );
+          }
 
           if (isDry) {
             // Critical dry card with red border and red button
@@ -311,6 +366,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       Data nyata
                     </span>
                   )}
+                  {siramBadge}
                 </div>
 
                 {/* Progress bar */}
@@ -366,6 +422,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     Data nyata
                   </span>
                 )}
+                {siramBadge}
               </div>
 
               {/* Progress bar */}

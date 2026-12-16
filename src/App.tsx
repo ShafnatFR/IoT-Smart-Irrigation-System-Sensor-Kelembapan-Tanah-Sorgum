@@ -44,9 +44,9 @@ const NoDeviceNotice = ({ onDeviceAdded }: { onDeviceAdded: () => void }) => {
   const [formOpen, setFormOpen] = useState(false);
   return (
     <div className="rounded-2xl border border-dashed border-[#c8d6c8] dark:border-[#33503a] bg-white dark:bg-[#1a231c] px-5 py-8 text-center">
-      <p className="text-[13.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">Belum ada alat terdaftar</p>
+      <p className="text-[13.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">Belum ada lahan terdaftar</p>
       <p className="text-[12px] text-[#5a6167] dark:text-[#9aa399] mt-1 leading-snug">
-        Tambahkan lahan/alat IoT di bawah ini atau di menu Pengaturan supaya petak dan kelembapan tanahnya muncul di sini.
+        Tambahkan lahan di bawah ini (cukup nama) atau daftarkan alat IoT di menu Pengaturan supaya kelembapan tanahnya muncul di sini.
       </p>
       <button
         type="button"
@@ -610,6 +610,7 @@ export default function App() {
               {currentTab === 'beranda' && (
                 <HomeScreen
                   petaks={petaks}
+                  logs={logs}
                   recentLogs={logs.slice(0, 5)}
                   onQuickWater={handleQuickWater}
                   onSelectPetakToWater={(id) => {
@@ -633,6 +634,7 @@ export default function App() {
                   onSelectPetakId={setSelectedPetakId}
                   onToggleAutoWatering={handleToggleAutoWatering}
                   onStartWatering={handleStartWateringFromScreen}
+                  onDeviceAdded={reloadPetaks}
                 />
               )}
               {currentTab === 'riwayat' && settings.riwayatTampilan === 'grafik' && petaks.length === 0 && <NoDeviceNotice onDeviceAdded={reloadPetaks} />}

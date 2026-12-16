@@ -138,8 +138,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
             <span>Tambah Alat</span>
           </button>
 
-          {/* Form daftar alat: komponen bersama dengan empty state di layar Siram/Grafik */}
-          {addOpen && <AddDeviceForm onDeviceAdded={onDeviceAdded} />}
+          {/* Halaman Pengaturan: daftar alat IoT lengkap dengan UID + token (halaman lain cukup nama lahan) */}
+          {addOpen && <AddDeviceForm mode="device" onDeviceAdded={onDeviceAdded} />}
 
         </div>
       </div>
