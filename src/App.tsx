@@ -46,7 +46,7 @@ const NoDeviceNotice = ({ onDeviceAdded }: { onDeviceAdded: () => void }) => {
     <div className="rounded-2xl border border-dashed border-[#c8d6c8] dark:border-[#33503a] bg-white dark:bg-[#1a231c] px-5 py-8 text-center">
       <p className="text-[13.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">Belum ada alat terdaftar</p>
       <p className="text-[12px] text-[#5a6167] dark:text-[#9aa399] mt-1 leading-snug">
-        Tambahkan alat IoT di bawah ini atau di menu Pengaturan supaya petak dan kelembapan tanahnya muncul di sini.
+        Tambahkan lahan/alat IoT di bawah ini atau di menu Pengaturan supaya petak dan kelembapan tanahnya muncul di sini.
       </p>
       <button
         type="button"
@@ -54,7 +54,7 @@ const NoDeviceNotice = ({ onDeviceAdded }: { onDeviceAdded: () => void }) => {
         className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#1b5e20] hover:bg-[#102f15] text-white font-bold text-[12px] transition-colors cursor-pointer"
       >
         <PlusCircle className="w-4 h-4" />
-        <span>{formOpen ? 'Tutup Form' : 'Tambah Alat IoT'}</span>
+        <span>{formOpen ? 'Tutup Form' : 'Tambah Lahan'}</span>
       </button>
       {formOpen && (
         <div className="mt-3 max-w-md mx-auto">
