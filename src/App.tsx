@@ -714,6 +714,7 @@ export default function App() {
             showToast(`Alat ${newPetak.name} ditambahkan`);
             reloadPetaks();
           }}
+          onDeviceAdded={reloadPetaks}
         />
 
         <WhatsAppPreviewModal

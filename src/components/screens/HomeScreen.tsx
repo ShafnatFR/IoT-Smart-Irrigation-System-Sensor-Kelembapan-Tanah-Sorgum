@@ -23,7 +23,7 @@ import { PlusCircle } from 'lucide-react';
 import { AddDeviceForm } from '../AddDeviceForm';
 import { PetakData, WaterLogEntry } from '../../types';
 import { fetchPetakMoisture, isServerPetakId } from '../../utils/dataApi';
-import { isPetakTerhubung } from '../../utils/petaks';
+import { isPetakTerhubung, hasAlatIoT } from '../../utils/petaks';
 
 interface HomeScreenProps {
   petaks: PetakData[];
@@ -279,6 +279,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         {petaks.map((petak) => {
           const moisture = getMoisture(petak.id, petak.moisture);
           const terhubung = isPetakTerhubung(petak);
+          const adaAlat = hasAlatIoT(petak);
           const isDry = terhubung && moisture < 30;
           const usingReal = isUsingRealData(petak.id);
           const lastLog = logs.find((l) => l.petakId === petak.id);
@@ -311,12 +312,12 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                       {petak.name}
                     </h3>
                     <p className="text-[12px] font-medium text-[#8a939b] dark:text-[#7f8a84]">
-                      Belum terhubung ke IoT
+                      {adaAlat ? 'Alat terpasang, menunggu data' : 'Belum terhubung ke IoT'}
                     </p>
                   </div>
                   <div className="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#e4e8e6] dark:bg-[#2c332e] text-[#6b7378] dark:text-[#9aa399] text-[11px] font-semibold">
                     <AlertCircle className="w-3.5 h-3.5" />
-                    <span>Tanpa Alat IoT</span>
+                    <span>{adaAlat ? 'Menunggu Data' : 'Tanpa Alat IoT'}</span>
                   </div>
                 </div>
                 <div className="flex items-baseline gap-2 pt-1">
@@ -326,7 +327,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   {siramBadge}
                 </div>
                 <p className="text-[11.5px] text-[#8a939b] dark:text-[#7f8a84] leading-snug">
-                  Kelembapan belum bisa dibaca. Daftarkan alat IoT untuk lahan ini di menu Pengaturan.
+                  {adaAlat ? 'Alat IoT sudah terpasang. Kelembapan muncul setelah alat mengirim data pertama.' : 'Kelembapan belum bisa dibaca. Buka menu Pengaturan, klik lahan ini, lalu pasang token atau scan QR alat IoT.'}
                 </p>
               </div>
             );

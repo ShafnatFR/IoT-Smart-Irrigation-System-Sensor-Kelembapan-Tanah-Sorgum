@@ -232,6 +232,37 @@ export async function rotateDeviceToken(
 }
 
 /**
+ * Pasang alat IoT ke lahan pakai token dari admin (QR/ketik manual).
+ * Token juga bisa dibaca dari QR JSON `{deviceUid, token}` atau teks `UID:Token`.
+ */
+export async function bindPetakToken(petakId: string, raw: string): Promise<{ ok: boolean; error?: string }> {
+  const text = raw.trim();
+  let token = text;
+  let deviceUid: string | undefined;
+  if (text.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(text) as { token?: unknown; deviceToken?: unknown; deviceUid?: unknown };
+      token = typeof parsed.token === 'string' ? parsed.token : typeof parsed.deviceToken === 'string' ? parsed.deviceToken : '';
+      deviceUid = typeof parsed.deviceUid === 'string' ? parsed.deviceUid : undefined;
+    } catch {
+      /* bukan JSON: pakai teks apa adanya */
+    }
+  } else if (text.includes(':')) {
+    const [uid, ...rest] = text.split(':');
+    deviceUid = uid.trim() || undefined;
+    token = rest.join(':').trim();
+  }
+  if (!token) return { ok: false, error: 'Token alat wajib diisi.' };
+  const { res, data } = await postJson(
+    `/api/petaks/${encodeURIComponent(petakId)}/bind`,
+    deviceUid ? { token, deviceUid } : { token }
+  );
+  if (!res) return { ok: false, error: 'Tidak bisa menghubungi server.' };
+  if (!res.ok) return { ok: false, error: readError(data) ?? `Server menolak (${res.status})` };
+  return { ok: true };
+}
+
+/**
  * Daftarkan lahan (petak) baru milik user yang login (POST /api/petaks).
  * Alat IoT (device_uid + token) hanya bisa diterbitkan admin lewat /api/admin/devices.
  */

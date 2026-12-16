@@ -574,6 +574,78 @@ app.patch(
   })
 );
 
+// Pasang alat IoT ke lahan milik user pakai token dari admin (QR / ketik).
+// Alat (device_uid + token) dipindahkan dari petak hasil generator admin ke lahan ini.
+app.post(
+  '/api/petaks/:id/bind',
+  requireAuth,
+  asyncRoute(async (req, res) => {
+    const petakId = req.params.id;
+    if (!UUID_RE.test(petakId)) throw new HttpError(404, 'Lahan tidak ditemukan.');
+    const { token, deviceUid } = req.body || {};
+    if (!token || typeof token !== 'string' || !token.trim()) throw new HttpError(400, 'Token alat wajib diisi.');
+    if (deviceUid !== undefined && typeof deviceUid !== 'string') throw new HttpError(400, 'deviceUid harus teks.');
+    if (!pool) throw new HttpError(503, 'Database belum dikonfigurasi (DATABASE_URL kosong).');
+
+    let client;
+    try {
+      client = await pool.connect();
+    } catch (err) {
+      console.error('[db] connect', err.message);
+      throw new HttpError(503, 'Database tidak bisa dihubungi.');
+    }
+    const q = (text, params = []) => db(text, params, client);
+    try {
+      await q('BEGIN');
+      const { rows: target } = await q(
+        'SELECT id, device_uid FROM petaks WHERE id = $1 AND user_id = $2 FOR UPDATE',
+        [petakId, req.user.id]
+      );
+      if (!target[0]) throw new HttpError(404, 'Lahan tidak ditemukan.');
+      if (target[0].device_uid) throw new HttpError(409, 'Lahan ini sudah terpasang alat IoT.');
+      const { rows: src } = await q(
+        `SELECT id, device_uid, device_token_hash, battery, last_moisture, last_seen_at, pump_state
+           FROM petaks WHERE user_id = $1 AND device_token_hash = $2 FOR UPDATE`,
+        [req.user.id, sha256(token.trim())]
+      );
+      if (!src[0]) throw new HttpError(404, 'Token alat tidak dikenali di akun ini.');
+      if (deviceUid && deviceUid.trim() && deviceUid.trim() !== src[0].device_uid) {
+        throw new HttpError(400, 'Device UID tidak cocok dengan token.');
+      }
+      const { rows: used } = await q(
+        `SELECT ((SELECT count(*) FROM readings WHERE petak_id = $1)
+               + (SELECT count(*) FROM watering_events WHERE petak_id = $1))::int AS n`,
+        [src[0].id]
+      );
+      if (used[0].n > 0) {
+        throw new HttpError(409, 'Alat itu sudah dipakai lahan lain yang berisi data. Minta admin ganti token.');
+      }
+      // Lepas UID dulu supaya unique(device_uid) tidak bentrok saat dipindah.
+      const s = src[0];
+      await q('UPDATE petaks SET device_uid = NULL, device_token_hash = NULL WHERE id = $1', [s.id]);
+      const { rows: moved } = await q(
+        `UPDATE petaks SET
+           device_uid = $1, device_token_hash = $2,
+           battery = COALESCE($3, battery),
+           last_moisture = COALESCE($4, last_moisture),
+           last_seen_at = COALESCE($5, last_seen_at),
+           pump_state = COALESCE($6, pump_state)
+         WHERE id = $7
+         RETURNING id, name, variety, device_uid, dry_threshold, auto_water`,
+        [s.device_uid, s.device_token_hash, s.battery, s.last_moisture, s.last_seen_at, s.pump_state, petakId]
+      );
+      await q('DELETE FROM petaks WHERE id = $1', [s.id]);
+      await q('COMMIT');
+      res.json({ petak: moved[0] });
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
+  })
+);
+
 // --- Perintah pompa dari sesi user (M2) ---
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 app.post(

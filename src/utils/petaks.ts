@@ -60,9 +60,13 @@ const mapApiPetak = (p: ApiPetak, index: number): PetakData => ({
   watering: Boolean(p.watering),
 });
 
-/** Petak punya alat IoT yang pernah terhubung; lahan tanpa IoT tampil abu-abu. */
+/** Petak sudah punya device_uid (alat terpasang) — belum tentu sudah mengirim data. */
+export const hasAlatIoT = (p: PetakData): boolean =>
+  !isServerPetakId(p.id) || (p.sensorId !== '-' && p.sensorId !== '');
+
+/** Petak punya alat IoT yang sudah pernah mengirim data; lahan tanpa IoT tampil abu-abu. */
 export const isPetakTerhubung = (p: PetakData): boolean =>
-  !isServerPetakId(p.id) || (p.sensorId !== '-' && p.lastWatered !== 'Belum pernah terhubung');
+  hasAlatIoT(p) && p.lastWatered !== 'Belum pernah terhubung';
 
 /**
  * Alat IoT milik user yang sedang login. `null` = tidak ada backend/ belum login,

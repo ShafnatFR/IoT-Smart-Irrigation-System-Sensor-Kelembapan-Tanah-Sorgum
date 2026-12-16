@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { LocationBar } from '../LocationBar';
 import { AddDeviceForm } from '../AddDeviceForm';
+import { hasAlatIoT } from '../../utils/petaks';
 import { PetakData, SettingsState } from '../../types';
 
 interface SettingsScreenProps {
@@ -88,6 +89,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
           {/* Petak nyata dari akun (GET /api/petaks) */}
           {petaks.map((petak) => {
             const belumTerhubung = petak.lastWatered === 'Belum pernah terhubung';
+            const adaAlat = hasAlatIoT(petak);
+            const badgeLabel = !adaAlat ? 'Belum Ada IoT' : belumTerhubung ? 'Menunggu Data' : 'Aktif';
             return (
               <button
                 key={petak.id}
@@ -103,8 +106,8 @@ export const SettingsScreen: React.FC<SettingsScreenProps> = ({
                       <span className="text-[13.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
                         {petak.name}
                       </span>
-                      <span className={`px-2 py-0.5 rounded-full text-[9.5px] font-bold ${belumTerhubung ? 'bg-[#ffdad6] text-[#b71c1c]' : 'bg-[#c7ecc5] text-[#022109]'}`}>
-                        {belumTerhubung ? 'Belum Terhubung' : 'Aktif'}
+                      <span className={`px-2 py-0.5 rounded-full text-[9.5px] font-bold ${!adaAlat || belumTerhubung ? 'bg-[#ffdad6] text-[#b71c1c]' : 'bg-[#c7ecc5] text-[#022109]'}`}>
+                        {badgeLabel}
                       </span>
                     </div>
                     <div className="text-[11px] text-[#5a6167] dark:text-[#9aa399] mt-0.5">
