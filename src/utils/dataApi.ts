@@ -333,7 +333,7 @@ export async function createWateringEvent(input: {
  */
 export async function patchPetak(
   petakId: string,
-  patch: { dryThreshold?: number; autoWater?: boolean }
+  patch: { name?: string; dryThreshold?: number; autoWater?: boolean }
 ): Promise<boolean> {
   try {
     const res = await fetch(`/api/petaks/${encodeURIComponent(petakId)}`, {

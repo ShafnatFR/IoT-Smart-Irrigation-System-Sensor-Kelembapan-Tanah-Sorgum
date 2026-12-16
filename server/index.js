@@ -559,16 +559,25 @@ app.patch(
     if (autoWater !== undefined && typeof autoWater !== 'boolean') {
       throw new HttpError(400, 'autoWater harus boolean (true/false).');
     }
-    const { rows } = await db(
-      `UPDATE petaks SET
-         name = COALESCE($1, name),
-         variety = COALESCE($2, variety),
-         dry_threshold = COALESCE($3, dry_threshold),
-         auto_water = COALESCE($4, auto_water)
-       WHERE id = $5 AND user_id = $6
-       RETURNING id, name, variety, dry_threshold, auto_water`,
-      [name === undefined ? null : name.trim(), variety ?? null, dry, autoWater ?? null, req.params.id, req.user.id]
-    );
+    let rows;
+    try {
+      ({ rows } = await db(
+        `UPDATE petaks SET
+           name = COALESCE($1, name),
+           variety = COALESCE($2, variety),
+           dry_threshold = COALESCE($3, dry_threshold),
+           auto_water = COALESCE($4, auto_water)
+         WHERE id = $5 AND user_id = $6
+         RETURNING id, name, variety, dry_threshold, auto_water`,
+        [name === undefined ? null : name.trim(), variety ?? null, dry, autoWater ?? null, req.params.id, req.user.id]
+      ));
+    } catch (err) {
+      // 23505 = unique violation (nama lahan sudah dipakai user itu).
+      if (err instanceof HttpError && err.code === '23505') {
+        throw new HttpError(409, 'Nama lahan itu sudah dipakai.');
+      }
+      throw err;
+    }
     if (!rows[0]) throw new HttpError(404, 'Petak tidak ditemukan.');
     res.json({ petak: rows[0] });
   })

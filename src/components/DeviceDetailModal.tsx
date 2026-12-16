@@ -4,7 +4,7 @@ import { PetakData } from '../types';
 import { DeviceLogPanel } from './DeviceLogPanel';
 import { DeviceScanOverlay } from './DeviceScanOverlay';
 import { isPetakTerhubung, hasAlatIoT } from '../utils/petaks';
-import { bindPetakToken } from '../utils/dataApi';
+import { bindPetakToken, patchPetak } from '../utils/dataApi';
 
 interface DeviceDetailModalProps {
   isOpen: boolean;
@@ -27,6 +27,9 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
   onDeviceAdded,
 }) => {
   const [tokenInput, setTokenInput] = useState('');
+  const [nameInput, setNameInput] = useState('');
+  const [nameError, setNameError] = useState<string | null>(null);
+  const [savingName, setSavingName] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -34,15 +37,36 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
   useEffect(() => {
     if (isOpen) {
       setTokenInput('');
+      setNameInput(petak?.name ?? '');
+      setNameError(null);
+      setSavingName(false);
       setScanning(false);
       setBusy(false);
       setError(null);
     }
-  }, [isOpen, petak?.id]);
+  }, [isOpen, petak?.id, petak?.name]);
 
   if (!isOpen || !petak) return null;
   const terhubung = isPetakTerhubung(petak);
   const adaAlat = hasAlatIoT(petak);
+
+  const handleRename = async () => {
+    const next = nameInput.trim();
+    if (!next) {
+      setNameError('Nama lahan wajib diisi.');
+      return;
+    }
+    if (next === petak.name) return;
+    setSavingName(true);
+    setNameError(null);
+    const ok = await patchPetak(petak.id, { name: next });
+    setSavingName(false);
+    if (!ok) {
+      setNameError('Gagal mengganti nama (mungkin sudah dipakai lahan lain, atau belum masuk akun).');
+      return;
+    }
+    onDeviceAdded?.();
+  };
 
   const handleBind = async () => {
     if (!tokenInput.trim()) {
@@ -93,9 +117,37 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({
           )}
 
           <div className="p-3 bg-[#f5f7f5] dark:bg-[#252a27] rounded-xl space-y-2 border border-[#e0e0e0] dark:border-[#2c332e]">
-            <div className="flex justify-between items-center">
-              <span className="text-[#5a6167] dark:text-[#9aa399]">Lahan:</span>
-              <span className="font-bold text-[#1a1c1e] dark:text-[#eff1ef]">{petak.name}</span>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="rename-petak"
+                className="text-[#5a6167] dark:text-[#9aa399] font-semibold block"
+              >
+                Nama Lahan:
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="rename-petak"
+                  value={nameInput}
+                  onChange={(e) => {
+                    setNameInput(e.target.value);
+                    setNameError(null);
+                  }}
+                  maxLength={60}
+                  placeholder="Nama lahan"
+                  className="flex-1 min-w-0 bg-white dark:bg-[#252a27] border border-[#e0e0e0] dark:border-[#2c332e] rounded-lg px-2.5 py-2 text-xs text-[#1a1c1e] dark:text-[#eff1ef] focus:outline-none focus:border-[#1b5e20]"
+                />
+                <button
+                  type="button"
+                  onClick={() => void handleRename()}
+                  disabled={savingName || !nameInput.trim() || nameInput.trim() === petak.name}
+                  className="px-3 h-9 rounded-lg bg-[#1b5e20] text-white font-bold hover:bg-[#102f15] transition-colors disabled:opacity-50 cursor-pointer"
+                >
+                  {savingName ? 'Menyimpan...' : 'Ganti Nama'}
+                </button>
+              </div>
+              {nameError && (
+                <p className="text-[11px] font-semibold text-[#b71c1c] dark:text-red-400 leading-snug">{nameError}</p>
+              )}
             </div>
             <div className="flex justify-between items-center">
               <span className="text-[#5a6167] dark:text-[#9aa399]">Status Hardware:</span>
