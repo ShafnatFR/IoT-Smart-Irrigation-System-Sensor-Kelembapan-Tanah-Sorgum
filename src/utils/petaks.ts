@@ -42,7 +42,7 @@ const lastSeenText = (iso: string | null): string => {
 const mapApiPetak = (p: ApiPetak, index: number): PetakData => ({
   id: p.id,
   name: p.name,
-  variety: p.variety?.trim() || 'Varietas Baru',
+  variety: p.variety?.trim() || '',
   rows: `Baris ${index * 12 + 1}–${index * 12 + 12}`,
   moisture: Number(p.latest_moisture ?? p.last_moisture ?? 0),
   lastWatered: lastSeenText(p.last_seen_at),

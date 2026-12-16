@@ -89,5 +89,5 @@ export function filterLogs(
 }
 
 export function formatWhatsAppMessage(petakName: string, variety: string, currentMoisture: number, threshold: number): string {
-  return `⚠️ [PERINGATAN KEBUN SORGUM]\n${petakName} (${variety}) terdeteksi KERING (${currentMoisture}%).\nBatas minimum kelembapan: ${threshold}%.\nSilakan lakukan penyiraman segera melalui aplikasi Smart Farm atau periksa suplai pompa air.`;
+  return `⚠️ [PERINGATAN KEBUN SORGUM]\n${petakName}${variety ? ' (' + variety + ')' : ''} terdeteksi KERING (${currentMoisture}%).\nBatas minimum kelembapan: ${threshold}%.\nSilakan lakukan penyiraman segera melalui aplikasi Smart Farm atau periksa suplai pompa air.`;
 }

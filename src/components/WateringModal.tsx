@@ -277,7 +277,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
                 </span>
               </div>
               <p className="text-[11px] text-emerald-100/85 truncate leading-tight mt-0.5">
-                {petak.variety} · {Math.round(currentMoisture)}%
+                {petak.variety ? petak.variety + ' · ' : ''}{Math.round(currentMoisture)}%
               </p>
             </div>
 
@@ -347,7 +347,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
                 {isCompleted ? 'Penyiraman Selesai!' : isRunning ? 'Mesin Air Menyiram...' : 'Siram Petak'}
               </h3>
               <p className="text-[12px] text-green-100">
-                {petak.name} • {petak.variety}
+                {petak.name}{petak.variety ? ' • ' + petak.variety : ''}
               </p>
             </div>
           </div>

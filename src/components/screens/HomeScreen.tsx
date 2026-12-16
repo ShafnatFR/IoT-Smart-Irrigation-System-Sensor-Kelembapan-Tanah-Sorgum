@@ -342,7 +342,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <div className="flex items-start justify-between gap-2">
                   <div>
                     <h3 className="text-[15px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] leading-snug">
-                      {petak.name} ({petak.variety})
+                      {petak.name}{petak.variety ? ' (' + petak.variety + ')' : ''}
                     </h3>
                     <p className="text-[12px] font-medium text-[#b71c1c] dark:text-[#f87171]">
                       Perlu Disiram
@@ -401,7 +401,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h3 className="text-[15px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] leading-snug">
-                    {petak.name} ({petak.variety})
+                    {petak.name}{petak.variety ? ' (' + petak.variety + ')' : ''}
                   </h3>
                 </div>
 

@@ -109,7 +109,7 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
                 <div>
                   <div className="flex items-center gap-2">
                     <span className={`text-[15px] font-bold ${terhubung ? 'text-[#1a1c1e] dark:text-[#eff1ef]' : 'text-[#6b7378] dark:text-[#9aa399]'}`}>
-                      {currentPetak.name} ({currentPetak.variety})
+                      {currentPetak.name}{currentPetak.variety ? ' (' + currentPetak.variety + ')' : ''}
                     </span>
                     {!terhubung ? (
                       <span className="px-2 py-0.5 rounded-full bg-[#e4e8e6] dark:bg-[#2c332e] text-[#6b7378] dark:text-[#9aa399] text-[10px] font-bold">
@@ -159,7 +159,7 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
                   >
                     <div>
                       <div className={`font-bold text-xs ${optTerhubung ? 'text-[#1a1c1e] dark:text-[#eff1ef]' : 'text-[#6b7378] dark:text-[#9aa399]'}`}>
-                        {petak.name} ({petak.variety})
+                        {petak.name}{petak.variety ? ' (' + petak.variety + ')' : ''}
                       </div>
                       <div className="text-[11px] text-[#5a6167] dark:text-[#9aa399]">
                         {optTerhubung
@@ -223,7 +223,7 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
                         <span className={`text-[14px] font-bold truncate ${petakTerhubung ? 'text-[#1a1c1e] dark:text-[#eff1ef]' : 'text-[#6b7378] dark:text-[#9aa399]'}`}>
-                          {petak.name} ({petak.variety})
+                          {petak.name}{petak.variety ? ' (' + petak.variety + ')' : ''}
                         </span>
                         {!petakTerhubung ? (
                           <span className="px-2 py-0.5 rounded-full bg-[#e4e8e6] dark:bg-[#2c332e] text-[#6b7378] dark:text-[#9aa399] text-[10px] font-bold shrink-0">
@@ -272,7 +272,7 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
                 Nyalakan Siram Otomatis {currentPetak.name}
               </h3>
               <p className="text-[12px] text-[#5a6167] dark:text-[#9aa399] mt-0.5">
-                Varietas {currentPetak.variety} (Masa Pertumbuhan)
+                {currentPetak.variety ? 'Varietas ' + currentPetak.variety + ' ' : ''}(Masa Pertumbuhan)
               </p>
             </div>
 

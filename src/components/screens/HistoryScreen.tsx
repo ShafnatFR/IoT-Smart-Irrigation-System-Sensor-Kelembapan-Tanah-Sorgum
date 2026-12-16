@@ -273,7 +273,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
               <div>
                 <div className="flex items-center gap-2">
                   <span className="text-[14px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
-                    {viewAllPetaks ? 'Semua Petak' : `${currentPetak.name} (${currentPetak.variety})`}
+                    {viewAllPetaks ? 'Semua Petak' : `${currentPetak.name}${currentPetak.variety ? ' (' + currentPetak.variety + ')' : ''}`}
                   </span>
                   {!viewAllPetaks && (
                     <span className={`px-2 py-0.2 rounded-full text-[10px] font-bold ${
@@ -322,7 +322,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
                   }`}
                 >
                   <div className="font-bold text-xs text-[#1a1c1e] dark:text-[#eff1ef]">
-                    {petak.name} ({petak.variety})
+                    {petak.name}{petak.variety ? ' (' + petak.variety + ')' : ''}
                   </div>
                   <span className="text-xs font-semibold text-[#1b5e20]">
                     {petak.moisture}%

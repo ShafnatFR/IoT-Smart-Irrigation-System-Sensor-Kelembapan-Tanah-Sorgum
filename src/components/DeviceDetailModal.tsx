@@ -44,7 +44,7 @@ export const DeviceDetailModal: React.FC<DeviceDetailModalProps> = ({ isOpen, on
             <div className="flex justify-between items-center">
               <span className="text-[#5a6167] dark:text-[#9aa399]">Lahan:</span>
               <span className="font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
-                {petak.name} ({petak.variety})
+                {petak.name}{petak.variety ? ' (' + petak.variety + ')' : ''}
               </span>
             </div>
             <div className="flex justify-between items-center">
