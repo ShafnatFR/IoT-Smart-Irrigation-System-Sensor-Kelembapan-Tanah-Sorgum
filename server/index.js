@@ -770,7 +770,18 @@ app.post(
                 EXISTS (SELECT 1 FROM watering_events WHERE petak_id = $1 AND status = 'running') AS running`,
         [petakId]
       );
-      if (!before[0].pumping && !before[0].running) throw new HttpError(409, 'Tidak ada penyiraman yang berjalan.');
+      if (!before[0].pumping && !before[0].running) {
+        // Tidak ada sesi tercatat (mis. alat restart lalu lapor pompa OFF padahal relay masih nyala):
+        // selama alat online tetap kirim perintah stop supaya pompa selalu bisa dimatikan dari aplikasi.
+        const { rows: dev } = await q(`SELECT ${isOnlineSql} AS online FROM petaks WHERE id = $1`, [petakId]);
+        if (!dev[0]?.online) throw new HttpError(409, 'Tidak ada penyiraman yang berjalan.');
+        const { rows: forced } = await q(
+          `INSERT INTO watering_commands (petak_id, action, status, requested_by, expires_at)
+           VALUES ($1, 'stop', 'pending', $2, now() + interval '60 seconds') RETURNING id`,
+          [petakId, req.user.id]
+        );
+        return { code: 201, body: { ok: true, command_id: forced[0].id, status: 'pending', action: 'stop', forced: true } };
+      }
 
       const { rows: queued } = await q(
         // RETURNING melihat nilai BARU, jadi status lama diambil lewat subquery.
@@ -826,11 +837,16 @@ app.get(
         WHERE petak_id = $1 ORDER BY created_at DESC LIMIT 1`,
       [petakId]
     );
+    const { rows: lastEv } = await db(
+      `SELECT status FROM watering_events WHERE petak_id = $1 ORDER BY started_at DESC, id DESC LIMIT 1`,
+      [petakId]
+    );
     res.json({
       running: Boolean(ev[0]),
       started_at: ev[0]?.started_at ?? null,
       duration_min: ev[0]?.duration_min ?? null,
       command: cmd[0] ?? null,
+      event_status: lastEv[0]?.status ?? null,
       last_seen_at: rows[0].last_seen_at,
       online: rows[0].online,
       pump_state: rows[0].pump_state,

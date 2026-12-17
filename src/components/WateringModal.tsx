@@ -41,6 +41,8 @@ export const WateringModal: React.FC<WateringModalProps> = ({
 }) => {
   const [secondsRemaining, setSecondsRemaining] = useState(durationMinutes * 60);
   const [isCompleted, setIsCompleted] = useState(false);
+  // true = sesi ditutup alat/server (restart/putus), bukan selesai 15 menit: pompa bisa masih nyala.
+  const [stoppedEarly, setStoppedEarly] = useState(false);
   const [isRunning, setIsRunning] = useState(Boolean(resume));
   const [flowRate, setFlowRate] = useState(2.1);
   // true kalau server sudah menerima perintah 'start' sesi ini, supaya jeda/lanjutkan
@@ -72,6 +74,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
     if (!isOpen) {
       setSecondsRemaining(durationMinutes * 60);
       setIsCompleted(false);
+      setStoppedEarly(false);
       setIsRunning(false);
       setServerSession(false);
       setServerError(null);
@@ -145,6 +148,9 @@ export const WateringModal: React.FC<WateringModalProps> = ({
       setPumpPhase('idle');
       if (cmd?.action === 'start' && (cmd.status === 'expired' || cmd.status === 'failed') && pumpPhaseRef.current !== 'on') {
         setServerError('Alat tidak merespons dalam 60 detik (offline?). Pompa tidak menyala.');
+      } else if (s.event_status === 'stopped') {
+        // Alat melapor pompa OFF / restart: sesi ditutup server tapi bukan berarti selesai.
+        setStoppedEarly(true);
       } else {
         setIsCompleted(true);
       }
@@ -208,7 +214,9 @@ export const WateringModal: React.FC<WateringModalProps> = ({
   // Hentikan: petak asli kirim stop ke server; modal hanya ditutup kalau stop terkirim.
   const handleStop = async () => {
     setServerError(null);
-    if (!isDemo && (serverSession || pumpPhase !== 'idle')) {
+    // Alat asli: stop SELALU dikirim (server idempoten, dan tetap meneruskan stop ke alat
+    // walau server sudah menutup sesi) supaya pompa pasti mati.
+    if (!isDemo) {
       setBusy(true);
       const res = await stopWatering(petak.id, (n) => setServerError(`Gangguan koneksi, mengirim ulang stop (percobaan ${n}/4)…`));
       setBusy(false);
@@ -227,7 +235,9 @@ export const WateringModal: React.FC<WateringModalProps> = ({
   // Alat asli offline / belum pasti: tombol Mulai dikunci (server juga menolak).
   const startBlocked = !isDemo && !isRunning && deviceOnline !== true;
   const onPrimary = () => (isRunning ? (canPause ? setIsRunning(false) : undefined) : startBlocked ? undefined : void handleStart());
-  const statusText = isDemo
+  const statusText = stoppedEarly
+    ? 'Penyiraman terhenti (alat restart / koneksi putus). Tekan Stop untuk memastikan pompa mati.'
+    : isDemo
     ? 'Mode contoh — tidak terhubung ke alat'
     : statusFails >= 3
       ? 'Server tidak bisa dihubungi, mencoba lagi…'
@@ -276,7 +286,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
             <div className="flex-1 min-w-0 text-left">
               <div className="flex items-center gap-1.5">
                 <span className="text-[12.5px] font-bold truncate leading-tight text-white">
-                  {isCompleted ? 'Penyiraman Selesai' : isRunning ? `Menyiram ${petak.name}` : `${petak.name} — ${isDemo ? 'Dijeda' : 'Siap'}`}
+                  {isCompleted ? 'Penyiraman Selesai' : stoppedEarly ? (petak.name + ' — Terhenti') : isRunning ? `Menyiram ${petak.name}` : `${petak.name} — ${isDemo ? 'Dijeda' : 'Siap'}`}
                 </span>
                 <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-black/30 text-emerald-200 font-mono font-bold shrink-0">
                   {timeFormatted}
@@ -441,7 +451,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
               <p className="text-xs text-[#5a6167] dark:text-[#9aa399] mt-1">
                 Sisa waktu penyiraman petak kebun
               </p>
-              <p className={`text-[12px] font-semibold mt-1 ${deviceOnline === false && !isDemo ? 'text-[#b71c1c] dark:text-red-300' : pumpPhase === 'on' ? 'text-[#1b5e20] dark:text-[#81c784]' : isDemo ? 'text-amber-600 dark:text-amber-300' : 'text-[#5a6167] dark:text-[#9aa399]'}`}>
+              <p className={`text-[12px] font-semibold mt-1 ${stoppedEarly || (deviceOnline === false && !isDemo) ? 'text-[#b71c1c] dark:text-red-300' : pumpPhase === 'on' ? 'text-[#1b5e20] dark:text-[#81c784]' : isDemo ? 'text-amber-600 dark:text-amber-300' : 'text-[#5a6167] dark:text-[#9aa399]'}`}>
                 {statusText}
               </p>
 

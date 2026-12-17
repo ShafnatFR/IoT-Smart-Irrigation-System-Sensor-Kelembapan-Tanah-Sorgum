@@ -95,6 +95,8 @@ export type PumpStatus = {
   /** Alat menghubungi server dalam 12 dtk terakhir (dihitung server). */
   online?: boolean;
   pump_state?: 'on' | 'off' | null;
+  /** Status sesi siram terakhir: 'done' = selesai normal, 'stopped' = dihentikan alat/putus. */
+  event_status?: 'running' | 'done' | 'stopped' | null;
   server_time: string;
 };
 
