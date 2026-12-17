@@ -447,7 +447,8 @@ export default function App() {
           `"${l.id}","${l.petakName}","${l.variety}","${l.dateGroup}","${l.timeStr}","${l.mode}",${l.durationMinutes},${l.waterVolumeLiters}`
       )
       .join('\n');
-    const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+    // BOM UTF-8 wajib: tanpa ini Excel/Google Sheets membaca "—" sebagai cp1252 (â□□).
+    const blob = new Blob(['\uFEFF' + header + rows], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
