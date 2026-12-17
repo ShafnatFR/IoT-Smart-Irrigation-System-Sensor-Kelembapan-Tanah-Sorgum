@@ -35,6 +35,7 @@ import {
   fetchWateringEvents,
   createWateringEvent,
   patchPetak,
+  fetchPumpStatus,
   isServerPetakId,
   type ApiWateringEvent,
 } from './utils/dataApi';
@@ -195,17 +196,26 @@ export default function App() {
   useEffect(() => {
     reloadPetaks();
     reloadLogs();
-    // Pulihkan sesi siram yang sedang berjalan (refresh / buka ulang PWA).
+    // Pulihkan sesi siram (refresh / buka ulang PWA) HANYA kalau server bilang pompa masih
+    // berjalan. Tanpa cek ini, sesi lama yang sudah selesai memunculkan pop up "Penyiraman
+    // Selesai!" tiap kali aplikasi dibuka.
     try {
       const raw = localStorage.getItem(WATERING_KEY);
       if (raw) {
         const saved = JSON.parse(raw) as { petak?: PetakData; durationMinutes?: number };
-        if (saved.petak && isServerPetakId(saved.petak.id)) {
-          setWateringTargetPetak(saved.petak);
-          setWateringDuration(saved.durationMinutes ?? 15);
-          setIsResumingWatering(true);
-          setIsWateringMinimized(true);
-          setIsWateringModalOpen(true);
+        const petak = saved.petak;
+        if (petak && isServerPetakId(petak.id)) {
+          void fetchPumpStatus(petak.id).then((s) => {
+            if (s?.running) {
+              setWateringTargetPetak(petak);
+              setWateringDuration(saved.durationMinutes ?? 15);
+              setIsResumingWatering(true);
+              setIsWateringMinimized(true);
+              setIsWateringModalOpen(true);
+            } else {
+              localStorage.removeItem(WATERING_KEY);
+            }
+          });
         } else {
           localStorage.removeItem(WATERING_KEY);
         }
