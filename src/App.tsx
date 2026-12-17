@@ -33,7 +33,6 @@ import { fetchPetaks } from './utils/petaks';
 import { AddDeviceForm } from './components/AddDeviceForm';
 import {
   fetchWateringEvents,
-  createWateringEvent,
   patchPetak,
   fetchPumpStatus,
   isServerPetakId,
@@ -376,80 +375,6 @@ export default function App() {
     );
   };
 
-  const handleCompleteWatering = (
-    petakId: string,
-    duration: number,
-    loggedByServer = false,
-  ) => {
-    // 1. Update petak moisture to safe 38%
-    setPetaks((prev) =>
-      prev.map((p) => {
-        if (p.id === petakId) {
-          return {
-            ...p,
-            moisture: 38,
-            lastWatered: 'Hari Ini, Baru Saja',
-          };
-        }
-        return p;
-      })
-    );
-
-    // 2. Prepend entry into logs
-    const target = petaks.find((p) => p.id === petakId) || wateringTargetPetak;
-    const nowW = new Date();
-    const p2w = (n: number) => String(n).padStart(2, '0');
-    const jamW = nowW.getHours();
-    const bagianW = jamW < 11 ? 'Pagi' : jamW < 15 ? 'Siang' : jamW < 18 ? 'Sore' : 'Malam';
-    const newLog: WaterLogEntry = {
-      id: `log-${Date.now()}`,
-      petakId: target.id,
-      petakName: target.name,
-      variety: target.variety,
-      dateGroup: `Hari Ini — ${nowW.getDate()} ${BULAN[nowW.getMonth()]} ${nowW.getFullYear()}`,
-      timeStr: `Pukul ${p2w(jamW)}.${p2w(nowW.getMinutes())} ${bagianW}`,
-      shortDate: `${nowW.getDate()} ${BULAN[nowW.getMonth()]}, ${p2w(jamW)}.${p2w(nowW.getMinutes())} ${bagianW}`,
-      at: nowW.toISOString(),
-      durationMinutes: duration,
-      mode: 'Siram Sendiri',
-      waterVolumeLiters: duration * 2,
-    };
-    setLogs((prev) => [newLog, ...prev]);
-
-    // Catat ke server (kalau login) lalu tarik ulang riwayat nyata.
-    if (loggedByServer) {
-      reloadLogs();
-    } else {
-      void createWateringEvent({
-        petakId: target.id,
-        trigger: 'manual',
-        status: 'done',
-        durationMinutes: duration,
-        waterLiters: duration * 2,
-      }).then(() => reloadLogs());
-    }
-
-    // 3. Update chart point Min 28
-    setSevenDayPoints((prev) =>
-      prev.map((pt, idx) => {
-        if (idx === 6) {
-          return {
-            ...pt,
-            moisture: 38,
-            wasWatered: true,
-          };
-        }
-        return pt;
-      })
-    );
-
-    clearSavedWatering();
-    setIsResumingWatering(false);
-    setIsWateringModalOpen(false);
-    setIsWateringMinimized(false);
-    showToast(`✓ Berhasil menyiram ${target.name}! Kelembapan kini 38%`);
-  };
-
   const handleToggleAutoWatering = (petakId: string) => {
     setPetaks((prev) =>
       prev.map((p) => {
@@ -642,7 +567,6 @@ export default function App() {
             }}
             petak={wateringTargetPetak}
             durationMinutes={wateringDuration}
-            onCompleteWatering={handleCompleteWatering}
             onMoistureChange={handleWateringMoisture}
             resume={isResumingWatering}
             onSessionStart={() => {

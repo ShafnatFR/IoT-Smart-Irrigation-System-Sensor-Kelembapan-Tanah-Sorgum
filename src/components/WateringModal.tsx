@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   Droplets,
-  CheckCircle,
   Minimize2,
   X,
   Play,
@@ -19,7 +18,6 @@ interface WateringModalProps {
   onStopWatering: () => void;
   petak: PetakData;
   durationMinutes: number;
-  onCompleteWatering: (petakId: string, durationMinutes: number, loggedByServer?: boolean) => void;
   onMoistureChange?: (petakId: string, moisture: number) => void;
   // true = dipulihkan setelah refresh: langsung anggap sesi server sedang berjalan.
   resume?: boolean;
@@ -34,13 +32,11 @@ export const WateringModal: React.FC<WateringModalProps> = ({
   onStopWatering,
   petak,
   durationMinutes,
-  onCompleteWatering,
   onMoistureChange,
   resume = false,
   onSessionStart,
 }) => {
   const [secondsRemaining, setSecondsRemaining] = useState(durationMinutes * 60);
-  const [isCompleted, setIsCompleted] = useState(false);
   // true = sesi ditutup alat/server (restart/putus), bukan selesai 15 menit: pompa bisa masih nyala.
   const [stoppedEarly, setStoppedEarly] = useState(false);
   const [isRunning, setIsRunning] = useState(Boolean(resume));
@@ -73,7 +69,6 @@ export const WateringModal: React.FC<WateringModalProps> = ({
   useEffect(() => {
     if (!isOpen) {
       setSecondsRemaining(durationMinutes * 60);
-      setIsCompleted(false);
       setStoppedEarly(false);
       setIsRunning(false);
       setServerSession(false);
@@ -90,7 +85,6 @@ export const WateringModal: React.FC<WateringModalProps> = ({
       setSecondsRemaining((prev) => {
         if (prev <= 1) {
           clearInterval(timer);
-          setIsCompleted(true);
           return 0;
         }
         return prev - 1;
@@ -151,8 +145,6 @@ export const WateringModal: React.FC<WateringModalProps> = ({
       } else if (s.event_status === 'stopped') {
         // Alat melapor pompa OFF / restart: sesi ditutup server tapi bukan berarti selesai.
         setStoppedEarly(true);
-      } else {
-        setIsCompleted(true);
       }
     };
     // Menunggu konfirmasi alat: cek tiap 1 dtk (alat long-poll, biasanya < 1 dtk). Sudah nyala: tiap 3 dtk.
@@ -253,11 +245,6 @@ export const WateringModal: React.FC<WateringModalProps> = ({
         ? 'Menunggu alat menyalakan pompa…'
         : 'Tekan Mulai untuk menyalakan pompa';
 
-  const handleFinish = () => {
-    // Petak asli: riwayat sudah dicatat server (watering_events), jangan dobel.
-    onCompleteWatering(petak.id, durationMinutes, !isDemo);
-  };
-
   const minutes = Math.floor(secondsRemaining / 60);
   const seconds = secondsRemaining % 60;
   const timeFormatted = `${String(minutes).padStart(2, '0')}:${String(seconds).padStart(2, '0')}`;
@@ -286,7 +273,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
             <div className="flex-1 min-w-0 text-left">
               <div className="flex items-center gap-1.5">
                 <span className="text-[12.5px] font-bold truncate leading-tight text-white">
-                  {isCompleted ? 'Penyiraman Selesai' : stoppedEarly ? (petak.name + ' — Terhenti') : isRunning ? `Menyiram ${petak.name}` : `${petak.name} — ${isDemo ? 'Dijeda' : 'Siap'}`}
+                  {stoppedEarly ? (petak.name + ' — Terhenti') : isRunning ? `Menyiram ${petak.name}` : `${petak.name} — ${isDemo ? 'Dijeda' : 'Siap'}`}
                 </span>
                 <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-black/30 text-emerald-200 font-mono font-bold shrink-0">
                   {timeFormatted}
@@ -299,16 +286,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
 
             {/* Right: Actions */}
             <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-              {isCompleted ? (
-                <button
-                  onClick={handleFinish}
-                  className="px-3 py-1.5 rounded-xl bg-white text-[#14532d] text-xs font-extrabold hover:bg-emerald-50 transition-colors shadow-xs cursor-pointer"
-                >
-                  Terapkan
-                </button>
-              ) : (
-                <>
-                  {(!isRunning || canPause) && (
+              <>\n                  {(!isRunning || canPause) && (
                   <button
                     onClick={onPrimary}
                     disabled={busy || startBlocked}
@@ -332,7 +310,6 @@ export const WateringModal: React.FC<WateringModalProps> = ({
                     <Square className="w-3.5 h-3.5 text-white fill-white" />
                   </button>
                 </>
-              )}
             </div>
           </div>
 
@@ -360,7 +337,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
             </div>
             <div>
               <h3 className="font-bold text-[15px] leading-tight">
-                {isCompleted ? 'Penyiraman Selesai!' : isRunning ? 'Mesin Air Menyiram...' : 'Siram Petak'}
+                {isRunning ? 'Mesin Air Menyiram...' : 'Siram Petak'}
               </h3>
               <p className="text-[12px] text-green-100">
                 {petak.name}{petak.variety ? ' • ' + petak.variety : ''}
@@ -405,9 +382,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
             )}
             <div
               className={`absolute inset-0 rounded-full border-4 border-dashed transition-colors ${
-                isCompleted
-                  ? 'border-[#1b5e20] dark:border-[#81c784] wm-pop'
-                  : isRunning
+                isRunning
                     ? 'border-[#1b5e20] animate-spin'
                     : 'border-amber-500/60'
               }`}
@@ -415,17 +390,12 @@ export const WateringModal: React.FC<WateringModalProps> = ({
             />
             <div
               className={`w-20 h-20 rounded-full ${
-                isCompleted
-                  ? 'bg-[#e8f5e9] dark:bg-[#1b3d22] wm-pop'
-                  : isRunning
+                isRunning
                     ? 'bg-[#e0f2fe] dark:bg-[#003c6e]'
                     : 'bg-[#fef3c7] dark:bg-[#3a2f10]'
               } flex flex-col items-center justify-center transition-colors`}
             >
-              {isCompleted ? (
-                <CheckCircle className="w-10 h-10 text-[#1b5e20] dark:text-[#81c784]" />
-              ) : (
-                <>
+              <>
                   <Droplets
                     className={`w-8 h-8 ${isRunning ? 'text-[#0284c7] wm-bob' : 'text-amber-500 wm-breathe'}`}
                   />
@@ -436,15 +406,13 @@ export const WateringModal: React.FC<WateringModalProps> = ({
                   >
                     {isRunning ? 'Menyiram' : isDemo ? 'Dijeda' : 'Siap'}
                   </span>
-                </>
-              )}
+              </>
             </div>
           </div>
 
 
           {/* Time & Progress */}
-          {!isCompleted ? (
-            <>
+          <>
               <div className="text-3xl font-extrabold text-[#1a1c1e] dark:text-[#eff1ef] tracking-tight font-mono">
                 {timeFormatted}
               </div>
@@ -533,27 +501,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
                 <Minimize2 className="w-4 h-4" />
                 Kecilkan (Menempel di Atas Halaman)
               </button>
-            </>
-          ) : (
-            <div className="my-4">
-              <div className="p-3 bg-[#e8f5e9] dark:bg-[#1b3d22] border border-[#a5d6a7] dark:border-[#2e7d32] rounded-xl text-left mb-4">
-                <p className="text-xs font-bold text-[#1b5e20] dark:text-[#81c784]">
-                  ✓ Tanah Berhasil Disiram Sempurna
-                </p>
-                <p className="text-[11px] text-[#2e4e31] dark:text-[#c7ecc5] mt-0.5">
-                  Kelembapan tanah meningkat ke <strong>38%</strong> (Kondisi: Aman & Cukup Air). Catatan penyiraman telah ditambahkan ke riwayat kebun.
-                </p>
-              </div>
-
-              <button
-                onClick={handleFinish}
-                className="w-full h-12 rounded-xl bg-[#1b5e20] text-white font-bold text-sm hover:bg-[#102f15] transition-colors cursor-pointer"
-              >
-                Tutup & Terapkan Status
-              </button>
-            </div>
-          )}
-        </div>
+          </>\n        </div>
       </div>
     </div>
   );
