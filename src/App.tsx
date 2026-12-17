@@ -425,6 +425,12 @@ export default function App() {
     );
   };
 
+  // Ambang kering khusus satu lahan (dipakai saat Siram Otomatis aktif).
+  const handleChangeDryThreshold = (petakId: string, value: number) => {
+    setPetaks((prev) => prev.map((p) => (p.id === petakId ? { ...p, dryThreshold: value } : p)));
+    void patchPetak(petakId, { dryThreshold: value });
+  };
+
   const handleOpenDeviceModal = (petak?: PetakData, isPump = false, isAddingNew = false) => {
     setDeviceModalPetak(petak || null);
     setDeviceModalIsPump(isPump);
@@ -459,7 +465,7 @@ export default function App() {
     showToast(nextState ? '🌙 Mode Gelap diaktifkan' : '☀️ Mode Terang (Light Mode) diaktifkan');
   };
 
-  const countDryPetaks = petaks.filter((p) => p.moisture < 30).length;
+  const countDryPetaks = petaks.filter((p) => p.moisture < (p.dryThreshold ?? 30)).length;
 
   // Petak terkering dipakai untuk pratinjau pesan WhatsApp (bukan id contoh 'petak-a').
   const driestPetak = petaks.length
@@ -633,6 +639,7 @@ export default function App() {
                   selectedPetakId={selectedPetakId}
                   onSelectPetakId={setSelectedPetakId}
                   onToggleAutoWatering={handleToggleAutoWatering}
+                  onChangeDryThreshold={handleChangeDryThreshold}
                   onStartWatering={handleStartWateringFromScreen}
                   onDeviceAdded={reloadPetaks}
                 />

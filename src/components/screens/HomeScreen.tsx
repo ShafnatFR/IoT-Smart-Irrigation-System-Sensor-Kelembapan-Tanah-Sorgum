@@ -280,7 +280,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           const moisture = getMoisture(petak.id, petak.moisture);
           const terhubung = isPetakTerhubung(petak);
           const adaAlat = hasAlatIoT(petak);
-          const isDry = terhubung && moisture < 30;
+          const isDry = terhubung && moisture < (petak.dryThreshold ?? 30);
           const usingReal = isUsingRealData(petak.id);
           const lastLog = logs.find((l) => l.petakId === petak.id);
           // Ada riwayat siram dalam 24 jam terakhir => Sudah Disiram (indikator urgensi).

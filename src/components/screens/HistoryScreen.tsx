@@ -94,7 +94,7 @@ export const HistoryScreen: React.FC<HistoryScreenProps> = ({
   const [viewAllPetaks, setViewAllPetaks] = useState(false);
 
   const currentPetak = petaks.find((p) => p.id === selectedPetakId) || petaks[1] || petaks[0];
-  const isCurrentDry = currentPetak.moisture < 30;
+  const isCurrentDry = currentPetak.moisture < (currentPetak.dryThreshold ?? 30);
   // readings nyata petak terpilih; null = gagal/kosong → grafik pakai data contoh
   const [realReadings, setRealReadings] = useState<ApiReading[] | null>(null);
 

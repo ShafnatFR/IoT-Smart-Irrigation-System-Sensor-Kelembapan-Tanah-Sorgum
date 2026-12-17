@@ -17,15 +17,20 @@ interface WateringScreenProps {
   selectedPetakId: string;
   onSelectPetakId: (id: string) => void;
   onToggleAutoWatering: (id: string) => void;
+  onChangeDryThreshold: (id: string, value: number) => void;
   onStartWatering: (petak: PetakData, durationMinutes: number) => void;
   onDeviceAdded: () => void;
 }
+
+// Ambang kering per lahan; fallback 30% untuk data contoh / petak lama.
+const thresholdOf = (p: PetakData): number => p.dryThreshold ?? 30;
 
 export const WateringScreen: React.FC<WateringScreenProps> = ({
   petaks,
   selectedPetakId,
   onSelectPetakId,
   onToggleAutoWatering,
+  onChangeDryThreshold,
   onStartWatering,
   onDeviceAdded,
 }) => {
@@ -35,8 +40,9 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
   const [addLahanOpen, setAddLahanOpen] = useState(false);
 
   const terhubung = isPetakTerhubung(currentPetak);
-  const hasDryPetak = petaks.some((p) => isPetakTerhubung(p) && p.moisture < 30);
-  const isCurrentDry = terhubung && currentPetak.moisture < 30;
+  const hasDryPetak = petaks.some((p) => isPetakTerhubung(p) && p.moisture < thresholdOf(p));
+  const isCurrentDry = terhubung && currentPetak.moisture < thresholdOf(currentPetak);
+  const threshold = thresholdOf(currentPetak);
   const handleDecreaseDuration = () => {
     setDurationMinutes((prev) => Math.max(5, prev - 5));
   };
@@ -171,7 +177,7 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
                       <span className="px-2 py-0.5 rounded-full bg-[#e4e8e6] dark:bg-[#2c332e] text-[#6b7378] dark:text-[#9aa399] text-[10px] font-bold">
                         Tanpa IoT
                       </span>
-                    ) : petak.moisture < 30 ? (
+                    ) : petak.moisture < thresholdOf(petak) ? (
                       <span className="px-2 py-0.5 rounded-full bg-[#ffdad6] text-[#b71c1c] text-[10px] font-bold">
                         Butuh Air
                       </span>
@@ -192,7 +198,7 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
             {petaks.map((petak) => {
               const isSelected = petak.id === currentPetak.id;
               const petakTerhubung = isPetakTerhubung(petak);
-              const isDry = petakTerhubung && petak.moisture < 30;
+              const isDry = petakTerhubung && petak.moisture < thresholdOf(petak);
               return (
                 <button
                   key={petak.id}
@@ -266,32 +272,68 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
           </div>
 
           {/* Auto Watering Card with Switch */}
-          <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-4 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs flex items-center justify-between">
-            <div>
-              <h3 className="text-[14.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] leading-snug">
-                Nyalakan Siram Otomatis {currentPetak.name}
-              </h3>
-              <p className="text-[12px] text-[#5a6167] dark:text-[#9aa399] mt-0.5">
-                {currentPetak.variety ? 'Varietas ' + currentPetak.variety + ' ' : ''}(Masa Pertumbuhan)
-              </p>
+          <div className="lift bg-white dark:bg-[#1e2220] rounded-2xl p-4 border border-[#e0e0e0] dark:border-[#2c332e] shadow-xs space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-[14.5px] font-bold text-[#1a1c1e] dark:text-[#eff1ef] leading-snug">
+                  Nyalakan Siram Otomatis {currentPetak.name}
+                </h3>
+                <p className="text-[12px] text-[#5a6167] dark:text-[#9aa399] mt-0.5">
+                  {currentPetak.variety ? 'Varietas ' + currentPetak.variety + ' ' : ''}(Masa Pertumbuhan)
+                </p>
+              </div>
+
+              {/* Big Switch */}
+              <button
+                onClick={() => onToggleAutoWatering(currentPetak.id)}
+                role="switch"
+                aria-checked={currentPetak.autoWatering}
+                aria-label={`Saklar Siram Otomatis ${currentPetak.name}`}
+                className={`w-14 h-8 rounded-full p-1 transition-colors duration-200 ease-in-out cursor-pointer shrink-0 ${
+                  currentPetak.autoWatering ? 'bg-[#1b5e20]' : 'bg-[#e0e0e0] dark:bg-[#383e39]'
+                }`}
+              >
+                <div
+                  className={`w-6 h-6 rounded-full bg-white shadow-md transform transition-transform duration-200 ease-in-out ${
+                    currentPetak.autoWatering ? 'translate-x-6' : 'translate-x-0'
+                  }`}
+                />
+              </button>
             </div>
 
-            {/* Big Switch */}
-            <button
-              onClick={() => onToggleAutoWatering(currentPetak.id)}
-              role="switch"
-              aria-checked={currentPetak.autoWatering}
-              aria-label={`Saklar Siram Otomatis ${currentPetak.name}`}
-              className={`w-14 h-8 rounded-full p-1 transition-colors duration-200 ease-in-out cursor-pointer ${
-                currentPetak.autoWatering ? 'bg-[#1b5e20]' : 'bg-[#e0e0e0] dark:bg-[#383e39]'
-              }`}
-            >
-              <div
-                className={`w-6 h-6 rounded-full bg-white shadow-md transform transition-transform duration-200 ease-in-out ${
-                  currentPetak.autoWatering ? 'translate-x-6' : 'translate-x-0'
-                }`}
-              />
-            </button>
+            {/* Ambang kering per lahan — muncul saat siram otomatis aktif */}
+            {currentPetak.autoWatering && (
+              <div className="pt-3 border-t border-[#eef1ee] dark:border-[#2c332e] space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-[13px] font-bold text-[#1a1c1e] dark:text-[#eff1ef]">
+                      Siram Otomatis Jika Kelembapan
+                    </h4>
+                    <p className="text-[11px] text-[#5a6167] dark:text-[#9aa399] mt-0.5">
+                      Alat menyiram saat kelembapan turun di bawah angka ini
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-lg bg-[#ffdad6] text-[#b71c1c] text-xs font-extrabold shrink-0">
+                    {threshold}%
+                  </span>
+                </div>
+                <input
+                  type="range"
+                  min={10}
+                  max={60}
+                  step={5}
+                  value={threshold}
+                  onChange={(e) => onChangeDryThreshold(currentPetak.id, Number(e.target.value))}
+                  aria-label={`Ambang batas kelembapan kering untuk ${currentPetak.name} (persen)`}
+                  className="w-full h-2 bg-[#eceeec] dark:bg-[#2c332e] rounded-lg appearance-none cursor-pointer accent-[#1b5e20]"
+                />
+                <div className="flex justify-between text-[11px] text-[#5a6167] dark:text-[#9aa399]">
+                  <span>10% (sering)</span>
+                  <span>35%</span>
+                  <span>60% (jarang)</span>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
