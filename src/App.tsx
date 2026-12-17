@@ -67,6 +67,8 @@ const NoDeviceNotice = ({ onDeviceAdded }: { onDeviceAdded: () => void }) => {
 
 const BULAN = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
 const SETTINGS_KEY = 'kebun_settings_v2'; // v2: nilai contoh palsu (apiUrl/apiKey/pumpApi) dibuang
+// Sesi siram alat asli yang sedang berjalan — dipulihkan setelah refresh supaya banner melayang tidak hilang.
+const WATERING_KEY = 'kebun_watering_active';
 
 // Baris events server -> entri riwayat UI (tanggal & jam dihitung dari waktu asli).
 const mapWateringEvent = (e: ApiWateringEvent): WaterLogEntry => {
@@ -143,6 +145,8 @@ export default function App() {
   const [isWateringMinimized, setIsWateringMinimized] = useState(false);
   const [wateringTargetPetak, setWateringTargetPetak] = useState<PetakData>(INITIAL_PETAKS[0]);
   const [wateringDuration, setWateringDuration] = useState<number>(15);
+  // true = modal dipulihkan setelah refresh; WateringModal sinkron ke status pompa server.
+  const [isResumingWatering, setIsResumingWatering] = useState(false);
 
   const [deviceModalOpen, setDeviceModalOpen] = useState(false);
   const [deviceModalPetak, setDeviceModalPetak] = useState<PetakData | null>(null);
@@ -179,9 +183,36 @@ export default function App() {
     });
   };
 
+  // Hapus penanda sesi siram tersimpan (dipanggil saat stop / selesai).
+  const clearSavedWatering = () => {
+    try {
+      localStorage.removeItem(WATERING_KEY);
+    } catch {
+      // abaikan
+    }
+  };
+
   useEffect(() => {
     reloadPetaks();
     reloadLogs();
+    // Pulihkan sesi siram yang sedang berjalan (refresh / buka ulang PWA).
+    try {
+      const raw = localStorage.getItem(WATERING_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as { petak?: PetakData; durationMinutes?: number };
+        if (saved.petak && isServerPetakId(saved.petak.id)) {
+          setWateringTargetPetak(saved.petak);
+          setWateringDuration(saved.durationMinutes ?? 15);
+          setIsResumingWatering(true);
+          setIsWateringMinimized(true);
+          setIsWateringModalOpen(true);
+        } else {
+          localStorage.removeItem(WATERING_KEY);
+        }
+      }
+    } catch {
+      // localStorage rusak/diblokir: abaikan
+    }
   }, []);
 
   useEffect(() => {
@@ -402,6 +433,8 @@ export default function App() {
       })
     );
 
+    clearSavedWatering();
+    setIsResumingWatering(false);
     setIsWateringModalOpen(false);
     setIsWateringMinimized(false);
     showToast(`✓ Berhasil menyiram ${target.name}! Kelembapan kini 38%`);
@@ -591,6 +624,8 @@ export default function App() {
             onMinimize={() => setIsWateringMinimized(true)}
             onMaximize={() => setIsWateringMinimized(false)}
             onStopWatering={() => {
+              clearSavedWatering();
+              setIsResumingWatering(false);
               setIsWateringModalOpen(false);
               setIsWateringMinimized(false);
               showToast('Penyiraman dihentikan');
@@ -599,6 +634,17 @@ export default function App() {
             durationMinutes={wateringDuration}
             onCompleteWatering={handleCompleteWatering}
             onMoistureChange={handleWateringMoisture}
+            resume={isResumingWatering}
+            onSessionStart={() => {
+              try {
+                localStorage.setItem(
+                  WATERING_KEY,
+                  JSON.stringify({ petak: wateringTargetPetak, durationMinutes: wateringDuration })
+                );
+              } catch {
+                // abaikan
+              }
+            }}
           />
         )}
         </div>

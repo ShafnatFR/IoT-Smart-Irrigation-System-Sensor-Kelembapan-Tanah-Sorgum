@@ -21,6 +21,9 @@ interface WateringModalProps {
   durationMinutes: number;
   onCompleteWatering: (petakId: string, durationMinutes: number, loggedByServer?: boolean) => void;
   onMoistureChange?: (petakId: string, moisture: number) => void;
+  // true = dipulihkan setelah refresh: langsung anggap sesi server sedang berjalan.
+  resume?: boolean;
+  onSessionStart?: () => void;
 }
 
 export const WateringModal: React.FC<WateringModalProps> = ({
@@ -33,19 +36,21 @@ export const WateringModal: React.FC<WateringModalProps> = ({
   durationMinutes,
   onCompleteWatering,
   onMoistureChange,
+  resume = false,
+  onSessionStart,
 }) => {
   const [secondsRemaining, setSecondsRemaining] = useState(durationMinutes * 60);
   const [isCompleted, setIsCompleted] = useState(false);
-  const [isRunning, setIsRunning] = useState(false);
+  const [isRunning, setIsRunning] = useState(Boolean(resume));
   const [flowRate, setFlowRate] = useState(2.1);
   // true kalau server sudah menerima perintah 'start' sesi ini, supaya jeda/lanjutkan
   // tidak mengirim start berulang (server akan menjawab 409).
-  const [serverSession, setServerSession] = useState(false);
+  const [serverSession, setServerSession] = useState(Boolean(resume));
   const [serverError, setServerError] = useState<string | null>(null);
   // Petak asli (UUID) dikendalikan alat lewat server; petak contoh hanya simulasi lokal.
   const isDemo = !isServerPetakId(petak.id);
   // waiting = perintah terkirim, alat belum konfirmasi; on = alat sudah menyalakan pompa.
-  const [pumpPhase, setPumpPhase] = useState<'idle' | 'waiting' | 'on'>('idle');
+  const [pumpPhase, setPumpPhase] = useState<'idle' | 'waiting' | 'on'>(resume ? 'waiting' : 'idle');
   const [busy, setBusy] = useState(false);
   const pumpPhaseRef = useRef(pumpPhase);
   pumpPhaseRef.current = pumpPhase;
@@ -197,6 +202,7 @@ export const WateringModal: React.FC<WateringModalProps> = ({
     setServerSession(true);
     setPumpPhase('waiting');
     setIsRunning(true);
+    onSessionStart?.();
   };
 
   // Hentikan: petak asli kirim stop ke server; modal hanya ditutup kalau stop terkirim.
