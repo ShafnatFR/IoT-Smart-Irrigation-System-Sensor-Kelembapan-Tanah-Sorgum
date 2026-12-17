@@ -36,6 +36,8 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
 }) => {
   const currentPetak = petaks.find((p) => p.id === selectedPetakId) || petaks[1] || petaks[0];
   const [durationMinutes, setDurationMinutes] = useState<number>(15);
+  // Teks input menit (boleh kosong saat diketik); durasi sah baru dipakai setelah valid 5-15.
+  const [durationText, setDurationText] = useState<string>('15');
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [addLahanOpen, setAddLahanOpen] = useState(false);
 
@@ -43,12 +45,17 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
   const hasDryPetak = petaks.some((p) => isPetakTerhubung(p) && p.moisture < thresholdOf(p));
   const isCurrentDry = terhubung && currentPetak.moisture < thresholdOf(currentPetak);
   const threshold = thresholdOf(currentPetak);
-  const handleDecreaseDuration = () => {
-    setDurationMinutes((prev) => Math.max(5, prev - 5));
+  const setDuration = (n: number) => {
+    const v = Math.min(15, Math.max(5, Math.round(n) || 5));
+    setDurationMinutes(v);
+    setDurationText(String(v));
   };
-
-  const handleIncreaseDuration = () => {
-    setDurationMinutes((prev) => Math.min(15, prev + 5));
+  const handleDecreaseDuration = () => setDuration(durationMinutes - 1);
+  const handleIncreaseDuration = () => setDuration(durationMinutes + 1);
+  const handleDurationTyped = (raw: string) => {
+    setDurationText(raw.replace(/[^0-9]/g, '').slice(0, 2));
+    const n = Number(raw);
+    if (raw !== '' && Number.isInteger(n) && n >= 5 && n <= 15) setDurationMinutes(n);
   };
 
   return (
@@ -356,17 +363,27 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
               <div className="flex items-center gap-2 bg-[#f2f4f2] dark:bg-[#252a27] p-1.5 rounded-xl border border-[#e0e0e0] dark:border-[#2c332e]">
                 <button
                   onClick={handleDecreaseDuration}
-                  aria-label="Kurangi 5 Menit"
+                  aria-label="Kurangi 1 Menit"
                   className="w-7 h-7 rounded-lg bg-white dark:bg-[#1e2220] flex items-center justify-center text-[#1a1c1e] dark:text-[#eff1ef] shadow-xs hover:bg-[#e0e0e0]"
                 >
                   <Minus className="w-3.5 h-3.5" />
                 </button>
-                <div className="px-2 font-bold text-[#1b5e20] dark:text-[#81c784] text-sm whitespace-nowrap">
-                  {durationMinutes} <span className="text-xs font-normal text-[#5a6167] dark:text-[#9aa399]">Mnt</span>
-                </div>
+                <input
+                  type="number"
+                  inputMode="numeric"
+                  min={5}
+                  max={15}
+                  step={1}
+                  value={durationText}
+                  onChange={(e) => handleDurationTyped(e.target.value)}
+                  onBlur={() => setDurationText(String(durationMinutes))}
+                  aria-label="Lama menyiram dalam menit"
+                  className="w-12 text-center bg-transparent font-bold text-[#1b5e20] dark:text-[#81c784] text-sm outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                />
+                <span className="text-xs font-normal text-[#5a6167] dark:text-[#9aa399] -ml-2">Mnt</span>
                 <button
                   onClick={handleIncreaseDuration}
-                  aria-label="Tambah 5 Menit"
+                  aria-label="Tambah 1 Menit"
                   className="w-7 h-7 rounded-lg bg-white dark:bg-[#1e2220] flex items-center justify-center text-[#1a1c1e] dark:text-[#eff1ef] shadow-xs hover:bg-[#e0e0e0]"
                 >
                   <Plus className="w-3.5 h-3.5" />
@@ -380,9 +397,9 @@ export const WateringScreen: React.FC<WateringScreenProps> = ({
                 type="range"
                 min={5}
                 max={15}
-                step={5}
+                step={1}
                 value={durationMinutes}
-                onChange={(e) => setDurationMinutes(Number(e.target.value))}
+                onChange={(e) => setDuration(Number(e.target.value))}
                 aria-label="Geser durasi penyiraman dalam menit"
                 className="w-full h-2 bg-[#eceeec] dark:bg-[#2c332e] rounded-lg appearance-none cursor-pointer accent-[#1b5e20]"
               />
