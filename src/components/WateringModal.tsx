@@ -286,7 +286,8 @@ export const WateringModal: React.FC<WateringModalProps> = ({
 
             {/* Right: Actions */}
             <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
-              <>\n                  {(!isRunning || canPause) && (
+              <>
+                  {(!isRunning || canPause) && (
                   <button
                     onClick={onPrimary}
                     disabled={busy || startBlocked}
@@ -501,7 +502,8 @@ export const WateringModal: React.FC<WateringModalProps> = ({
                 <Minimize2 className="w-4 h-4" />
                 Kecilkan (Menempel di Atas Halaman)
               </button>
-          </>\n        </div>
+          </>
+        </div>
       </div>
     </div>
   );
